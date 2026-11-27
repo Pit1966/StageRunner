@@ -19,9 +19,13 @@ Scriptparser muss hierfür noch integriert werden.
 Start FxAudioItem im Script:
 In der GUI (AudioControl) wird die Ablaufzeit der Sounddatei nicht zurückgesetzt.
 
+- video fadeout ?? Funktioniert das?  Der Button "fade to black" in der Oberfläche klappt
+- script FADEOUT stopaudio 2000  funktioniert nicht
 
 Features:
-
+- there is no timeline progress visible in FX list ... (oder ist das ein Bug)
+- in timeline: Video in Timeline loopbar, oder durch ziehen der rechten Kante der Itembox das Video verlängern
+- in timeline: Itembox verschieben. Sollte beim Überschieben auf die benachbarte Itembox einrasten
 - done: Position des Splitters zwischen Liste und Kontrollen speichern
 - done: Audio in eigenen Thread?
 - done: show/hide all columns in FxListWidget

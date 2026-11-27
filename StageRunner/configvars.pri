@@ -3,8 +3,8 @@
 #############################################################################
 
 APPNAME    = StageRunner
-APPVERSION = V1.00.10.01
-APP_MILESTONE = Gerüchte
+APPVERSION = V1.00.11.00
+APP_MILESTONE = Zeugin
 APP_PRODUCER = 2026 Stonechip Entertainment
 APP_ORG_STRING = Stonechip
 APP_ORG_DOMAIN = stonechip.de

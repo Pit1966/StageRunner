@@ -4,6 +4,7 @@
 #include "system/qt_versions.h"
 #include "system/videocontrol.h"
 #include "system/lightcontrol.h"
+#include "system/fxcontrol.h"
 #include "system/dmxchannel.h"
 #include "system/dmx/fixture.h"
 #include "appcontrol/audiocontrol.h"
@@ -820,6 +821,7 @@ bool ScriptExecuter::executeBlack(FxScriptLine *line)
 	int timems = 0;
 	bool black_video = false;
 	bool black_scene = false;
+	bool stop_timelines = false;
 
 	if (type == "video") {
 		black_video = true;
@@ -827,9 +829,13 @@ bool ScriptExecuter::executeBlack(FxScriptLine *line)
 	else if (type == "scene" || type == "light") {
 		black_scene = true;
 	}
+	else if (type == "timelines") {
+		stop_timelines = true;
+	}
 	else if (type == "all") {
 		black_video = true;
 		black_scene = true;
+		stop_timelines = true;
 	}
 	else {
 		m_lastScriptError = tr("Unknown parameter type '%1' for BLACK command. (use 'scene','light', 'video' or 'all'").arg(type);
@@ -839,8 +845,13 @@ bool ScriptExecuter::executeBlack(FxScriptLine *line)
 	if (parastr.size())
 		timems = QtStaticTools::timeStringToMS(parastr);
 
+	if (stop_timelines) {
+		myApp.unitFx->stopAllTimeLines();
+	}
+
 	if (black_video) {
 		if (myApp.unitVideo) {
+			qDebug() << "video black" << timems;
 			myApp.unitVideo->videoBlack(timems);
 		}
 	}
@@ -881,6 +892,7 @@ bool ScriptExecuter::executeFadeVolume(FxScriptLine *line)
 		} else {
 			myApp.fadeoutAllFxAudio(timeMs);
 		}
+		return true;
 	}
 	else {
 		m_lastScriptError = tr("Unknown parameter type '%1' for FADEVOL command: (use [slot])").arg(type);

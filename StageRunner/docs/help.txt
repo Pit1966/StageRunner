@@ -62,9 +62,10 @@ GRAPSCENE { in | out } <FX_SCENE_NAME_OR_ID>
 	fadeout grap_scene					# fadeout grap_scene. Control is now completly back to the lightdesk
 
 
-BLACK { video | scene | light | all } [<FADE_OUT_TIME>]
+BLACK { video | scene | light | timelines | all } [<FADE_OUT_TIME>]
 	Black or fadeout FX scenes (DMX) or Video playback or all together.
 	If FADE_OUT_TIME is omitted, a sudden black will be done
+	FADE_OUT_TIME does not apply to timelines. Timeline Items are stopped from processing only
 
 REMOTE <REMOTE_HOST_ADDRESS> <SCRIPT_COMMAND>
 	Execute script commands on remote StageRunner instances available via network connection.

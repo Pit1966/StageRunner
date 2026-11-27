@@ -262,9 +262,19 @@ void VideoPlayer::setPicClipOverlaysDisabled()
 		setViewState(VIEW_BLACK);
 }
 
-bool VideoPlayer::isPicClipOverlaysActive()
+bool VideoPlayer::isPicClipOverlaysActive() const
 {
 	return m_videoWid->isPicClipOverlaysActive();
+}
+
+int VideoPlayer::isPicAnyClipTimeLineRunning() const
+{
+	for (int i=0; i<PIC_OVERLAY_COUNT; i++) {
+		if (m_overlayFadeTimeLine[i].state() == QTimeLine::Running)
+			return i+1;
+	}
+
+	return 0;
 }
 
 bool VideoPlayer::fadePicClipOverlayOut(int ms, int layer)
@@ -289,7 +299,16 @@ bool VideoPlayer::fadePicClipOverlayOut(int ms, int layer)
 			setViewState(VIEW_PIC_FADEOUT);
 			m_overlayFadeTimeLine[layer].setDirection(QTimeLine::Backward);
 			m_overlayFadeTimeLine[layer].setDuration(ms);
-			m_overlayFadeTimeLine[layer].start();
+
+			if (m_overlayFadeTimeLine[layer].thread() != QThread::currentThread()) {
+				qWarning() << "Send videoplayer fadeout command from" << QThread::currentThread()->objectName()
+						   << "to thread" << m_overlayFadeTimeLine[layer].thread()->objectName();
+
+				QMetaObject::invokeMethod(&m_overlayFadeTimeLine[layer], "start", Qt::QueuedConnection);
+			}
+			else {
+				m_overlayFadeTimeLine[layer].start();
+			}
 		}
 
 		return true;
@@ -316,7 +335,16 @@ bool VideoPlayer::fadePicClipOverlayIn(int ms, int layer)
 		setViewState(VIEW_PIC_FADEIN);
 		m_overlayFadeTimeLine[layer].setDirection(QTimeLine::Forward);
 		m_overlayFadeTimeLine[layer].setDuration(ms);
-		m_overlayFadeTimeLine[layer].start();
+
+		if (m_overlayFadeTimeLine[layer].thread() != QThread::currentThread()) {
+			qWarning() << "Send videoplayer fadein command from" << QThread::currentThread()->objectName()
+					   << "to thread" << m_overlayFadeTimeLine[layer].thread()->objectName();
+
+			QMetaObject::invokeMethod(&m_overlayFadeTimeLine[layer], "start", Qt::QueuedConnection);
+		}
+		else {
+			m_overlayFadeTimeLine[layer].start();
+		}
 	}
 
 	return true;

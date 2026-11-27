@@ -28,6 +28,7 @@
 #include "fxclipitem.h"
 #include "audiocontrol.h"
 #include "audioslot.h"
+#include "tool/qtstatictools.h"
 
 #ifdef IS_QT6
 #	include "videoplayer6.h"
@@ -144,13 +145,22 @@ void VideoControl::videoBlack(qint32 time_ms)
 	VideoPlayer *vp = myApp.unitAudio->videoPlayer();
 	Q_ASSERT(vp);
 
+	qWarning() << "videoBlack time:" << time_ms;
 	qDebug() << "videoBlack PicOverlayActive" << vp->isPicClipOverlaysActive();
 
-	if (vp->currentFxClipItem())
-		LOGTEXT(tr("<font color=green>BLACK video screen</font> <b>%1</b>")
-				.arg(vp->currentFxClipItem()->fileName()));
+	if (vp->currentFxClipItem()) {
+		QString fadestr;
+		if (time_ms > 0)
+			fadestr = QString(" fade time: %1").arg(QtStaticTools::msToTimeString(time_ms));
+		LOGTEXT(tr("<font color=green>BLACK video screen</font> <b>%1</b> %2")
+				.arg(vp->currentFxClipItem()->fileName(), fadestr));
+	}
 
 	if (vp->isPicClipOverlaysActive()) {
+		if (vp->isPicAnyClipTimeLineRunning() && (vp->viewState() & VIDEO::VIEW_VIDEO_FADEOUT)) {
+			LOGTEXT(tr("<font color=orange>Fade to BLACK back overlay already running</font>"));
+			return;
+		}
 
 		if (vp->fadePicClipOverlayOut(time_ms, 0)) {
 			if (time_ms > 0) {

@@ -77,7 +77,8 @@ public:
 	void setVolume(int vol);
 	void setMasterVolume(int vol);
 	void setPicClipOverlaysDisabled();
-	bool isPicClipOverlaysActive();
+	bool isPicClipOverlaysActive() const;
+	int isPicAnyClipTimeLineRunning() const;
 	bool fadePicClipOverlayOut(int ms, int layer);
 	bool fadePicClipOverlayIn(int ms, int layer);
 	bool fadeVideoToBlack(int ms);
