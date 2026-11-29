@@ -276,6 +276,16 @@ bool VideoPlayer::isPicClipOverlaysActive()
 	return m_videoWid->isPicClipOverlaysActive();
 }
 
+int VideoPlayer::isPicAnyClipTimeLineRunning()
+{
+	for (int i=0; i<PIC_OVERLAY_COUNT; i++) {
+		if (m_overlayFadeTimeLine[i].state() == QTimeLine::Running)
+			return i+1;
+	}
+
+	return 0;
+}
+
 bool VideoPlayer::fadePicClipOverlayOut(int ms, int layer)
 {
 	if (!m_videoWid->isPicClipOverlaysActive())

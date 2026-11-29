@@ -80,6 +80,7 @@ public:
 	void setMasterVolume(int vol);
 	void setPicClipOverlaysDisabled();
 	bool isPicClipOverlaysActive();
+	int isPicAnyClipTimeLineRunning();
 	bool fadePicClipOverlayOut(int ms, int layer);
 	bool fadePicClipOverlayIn(int ms, int layer);
 	bool fadeVideoToBlack(int ms);
