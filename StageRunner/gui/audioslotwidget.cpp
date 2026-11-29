@@ -157,6 +157,9 @@ void AudioSlotWidget::init_vars()
 void AudioSlotWidget::init_gui()
 {
 	mainLayout->setAlignment(Qt::AlignCenter);
+	surroundMeterWidget->hide();
+	meterWidget->setToolTip(tr("Front left / right"));
+	surroundMeterWidget->setToolTip(tr("Surround left / right"));
 	slotVolumeDial->setRange(0,MAX_VOLUME);
 	slotVolumeDial->setNotchesVisible(true);
 	slotVolumeDial->setNotchTarget(18);
@@ -412,6 +415,26 @@ void AudioSlotWidget::updateGuiStatus(AUDIO::AudioCtrlMsg msg)
 		}
 		panDial->setValue(MAX_PAN / 2);
 	}
+}
+
+/**
+ * @brief Switch between two and four meter bars and reset the surround levels.
+ * @param enabled true for quad/5.1 sources, false for mono/stereo or idle slots.
+ */
+void AudioSlotWidget::setMultiChannelMeters(bool enabled)
+{
+	surroundMeterWidget->setVisible(enabled);
+	surroundMeterWidget->setValue(0, 0);
+	surroundMeterWidget->setValue(1, 0);
+	surroundMeterWidget->peakReset();
+}
+
+void AudioSlotWidget::setVuLevels(qreal fl, qreal fr, qreal sl, qreal sr)
+{
+	setVuLevel(fl, fr);
+	surroundMeterWidget->setValue(0, sl);
+	surroundMeterWidget->setValue(1, sr);
+	if (sl == 0 && sr == 0) surroundMeterWidget->peakReset();
 }
 
 void AudioSlotWidget::setVuLevel(qreal left, qreal right)

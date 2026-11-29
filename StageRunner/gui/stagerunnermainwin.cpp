@@ -105,6 +105,10 @@ StageRunnerMainWin::StageRunnerMainWin(AppCentral *myapp) :
 	}
 
 	AudioControl *ac = myapp->unitAudio;
+	if (!ac->isAudioOutAvailable(OUT_MULTICHANNEL)) {
+		delete actionMultichannel_audio_mode;
+		actionMultichannel_audio_mode = nullptr;
+	}
 
 	if (!ac->isAudioOutAvailable(OUT_SDL2)) {
 		delete actionUse_SDL_audio;
@@ -224,6 +228,8 @@ void StageRunnerMainWin::initConnects()
 	// Audio Control Panel <-> Audio Control
 	connect(appCentral->unitAudio,SIGNAL(audioCtrlMsgEmitted(AUDIO::AudioCtrlMsg)),audioCtrlGroup,SLOT(audioCtrlReceiver(AUDIO::AudioCtrlMsg)));
 	connect(audioCtrlGroup,SIGNAL(audioCtrlCmdEmitted(AUDIO::AudioCtrlMsg)),appCentral->unitAudio,SLOT(audioCtrlReceiver(AUDIO::AudioCtrlMsg)));
+	connect(appCentral->unitAudio, &AudioControl::meterChannelCountChanged, audioCtrlGroup, &AudioControlWidget::setMeterChannelCount);
+	connect(appCentral->unitAudio, &AudioControl::vuLevelsChanged, audioCtrlGroup, &AudioControlWidget::setVuMeterLevels);
 	connect(appCentral->unitAudio,SIGNAL(vuLevelChanged(int,qreal,qreal)),audioCtrlGroup,SLOT(setVuMeterLevel(int,qreal,qreal)));
 	connect(appCentral->unitAudio,SIGNAL(fftSpectrumChanged(int,FrqSpectrum*)),audioCtrlGroup,SLOT(setFFTSpectrum(int,FrqSpectrum*)));
 	connect(appCentral->unitAudio,SIGNAL(masterVolumeChanged(int)),seqCtrlGroup,SLOT(setMasterVolume(int)));
@@ -585,6 +591,8 @@ AUDIO::AudioOutputType StageRunnerMainWin::guiSetAudioOutput(AudioOutputType typ
 	if (actionClassic_audio_mode)
 		actionClassic_audio_mode->setChecked(false);
 	actionConfigDefaultAudio->setChecked(false);
+	if (actionMultichannel_audio_mode)
+		actionMultichannel_audio_mode->setChecked(false);
 
 	if (!AppCentral::ref().unitAudio->isAudioOutAvailable(type)) {
 		type = OUT_NONE;		// this is default type
@@ -592,6 +600,9 @@ AUDIO::AudioOutputType StageRunnerMainWin::guiSetAudioOutput(AudioOutputType typ
 	}
 	else if (type == OUT_NONE) {
 		actionConfigDefaultAudio->setChecked(true);
+	}
+	else if (type == OUT_MULTICHANNEL && actionMultichannel_audio_mode) {
+		actionMultichannel_audio_mode->setChecked(true);
 	}
 	else if (type == OUT_DEVICE && actionClassic_audio_mode) {
 		actionClassic_audio_mode->setChecked(true);
@@ -606,6 +617,7 @@ AUDIO::AudioOutputType StageRunnerMainWin::guiSetAudioOutput(AudioOutputType typ
 		type = OUT_NONE;
 	}
 
+	audioCtrlGroup->setMultiChannelMeters(false);
 	return type;
 }
 
@@ -1428,6 +1440,14 @@ void StageRunnerMainWin::on_actionConfigDefaultAudio_triggered(bool checked)
 	}
 }
 
+
+void StageRunnerMainWin::on_actionMultichannel_audio_mode_triggered(bool checked)
+{
+	if (checked) {
+		appCentral->setAudioOutputType(guiSetAudioOutput(OUT_MULTICHANNEL));
+		appCentral->unitAudio->reCreateMediaPlayerInstances();
+	}
+}
 
 void StageRunnerMainWin::on_actionClassic_audio_mode_triggered(bool checked)
 {

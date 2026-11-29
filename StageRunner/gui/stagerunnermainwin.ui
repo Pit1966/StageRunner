@@ -327,6 +327,7 @@
     <addaction name="actionInitialize_plugins_DMX"/>
     <addaction name="actionConfigDefaultAudio"/>
     <addaction name="actionClassic_audio_mode"/>
+    <addaction name="actionMultichannel_audio_mode"/>
     <addaction name="actionExperimental_audio_mode"/>
     <addaction name="actionUse_SDL_audio"/>
     <addaction name="actionFullscreen"/>
@@ -524,6 +525,10 @@
    <property name="text">
     <string>Audio mode: Use SDL2</string>
    </property>
+  </action>
+  <action name="actionMultichannel_audio_mode">
+   <property name="checkable"><bool>true</bool></property>
+   <property name="text"><string>Audio mode: Multichannel (4 channels)</string></property>
   </action>
   <action name="actionClassic_audio_mode">
    <property name="checkable">

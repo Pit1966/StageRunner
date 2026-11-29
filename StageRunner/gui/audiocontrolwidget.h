@@ -65,6 +65,9 @@ private:
 public slots:
 	void audioCtrlReceiver(AUDIO::AudioCtrlMsg msg);
 	void audioCtrlRepeater(AUDIO::AudioCtrlMsg msg);
+	void setVuMeterLevels(int slot, qreal fl, qreal fr, qreal sl, qreal sr);
+	void setMultiChannelMeters(bool enabled);
+	void setMeterChannelCount(int slot, int channels);
 	void setVuMeterLevel(int channel, qreal left, qreal right);
 	void setFFTSpectrum(int channel, FrqSpectrum *spectrum);
 	void setStatus(const QString &statMsg);

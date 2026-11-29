@@ -165,6 +165,33 @@ void AudioControlWidget::audioCtrlRepeater(AUDIO::AudioCtrlMsg msg)
 	emit audioCtrlCmdEmitted(msg);
 }
 
+/**
+ * @brief Show or hide surround meters for all audio slots.
+ * @param enabled true to show four meters, false to restore the two-meter default.
+ */
+void AudioControlWidget::setMultiChannelMeters(bool enabled)
+{
+	for (auto *slot : audioSlotWidgets)
+		slot->setMultiChannelMeters(enabled);
+}
+
+/**
+ * @brief Adapt one slot's level meter to the decoded source channel count.
+ * @param slot Audio slot index.
+ * @param channels Number of meter channels; four or more enables surround meters.
+ */
+void AudioControlWidget::setMeterChannelCount(int slot, int channels)
+{
+	if (slot >= 0 && slot < audioSlotWidgets.size())
+		audioSlotWidgets[slot]->setMultiChannelMeters(channels >= 4);
+}
+
+void AudioControlWidget::setVuMeterLevels(int slot, qreal fl, qreal fr, qreal sl, qreal sr)
+{
+	if (slot >= 0 && slot < audioSlotWidgets.size())
+		audioSlotWidgets[slot]->setVuLevels(fl, fr, sl, sr);
+}
+
 void AudioControlWidget::setVuMeterLevel(int channel, qreal left, qreal right)
 {
 	if (channel >= 0 && channel < audioSlotWidgets.size()) {

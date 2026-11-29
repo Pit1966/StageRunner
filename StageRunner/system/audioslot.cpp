@@ -22,6 +22,11 @@
 //=======================================================================
 
 #include "audioslot.h"
+#ifdef IS_QT6
+#include "audiooutput/multichannelaudiobackend6.h"
+#else
+#include "audiooutput/multichannelaudiobackend.h"
+#endif
 
 #include "system/audiooutput/audioformat.h"
 #ifdef IS_QT6
@@ -92,6 +97,9 @@ AudioSlot::AudioSlot(AudioControl *parent, int pSlotNumber, AudioOutputType audi
 	else if (audioEngineType == OUT_DEVICE) {
 		m_audioPlayer = new IODeviceAudioBackend(*this, devName);
 	}
+	else if (audioEngineType == OUT_MULTICHANNEL) {
+		m_audioPlayer = new MultiChannelAudioBackend(*this, devName);
+	}
 #ifdef IS_QT5
 	else if (audioEngineType == OUT_MEDIAPLAYER) {
 		m_audioPlayer = new MediaPlayerAudioBackend(*this);
@@ -128,6 +136,12 @@ AudioSlot::AudioSlot(AudioControl *parent, int pSlotNumber, AudioOutputType audi
 
 	// General audio interface connects
 	if (m_audioPlayer) {
+		connect(m_audioPlayer, &AudioPlayer::meterChannelCountChanged, this, [this](int channels) {
+			emit meterChannelCountChanged(slotNumber, channels);
+		}, Qt::QueuedConnection);
+		connect(m_audioPlayer, &AudioPlayer::vuLevelsChanged, this, [this](qreal fl, qreal fr, qreal sl, qreal sr) {
+			emit vuLevelsChanged(slotNumber, fl, fr, sl, sr);
+		}, Qt::QueuedConnection);
 		connect(m_audioPlayer,SIGNAL(statusChanged(AUDIO::AudioStatus)),this,SLOT(onPlayerStatusChanged(AUDIO::AudioStatus)));
 		connect(m_audioPlayer,SIGNAL(mediaDurationChanged(qint64)),this,SLOT(setAudioDurationMs(qint64)));
 		connect(m_audioPlayer,SIGNAL(vuLevelChanged(qreal,qreal)),this,SLOT(on_vulevel_changed(qreal,qreal)),Qt::QueuedConnection);

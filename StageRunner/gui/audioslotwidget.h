@@ -86,6 +86,8 @@ public slots:
 	void setPlayState(bool state);
 	void setPauseState(bool state);
 	void updateGuiStatus(AUDIO::AudioCtrlMsg msg);
+	void setMultiChannelMeters(bool enabled);
+	void setVuLevels(qreal fl, qreal fr, qreal sl, qreal sr);
 	void setVuLevel(qreal left, qreal right);
 	void setFFTSpectrum(FrqSpectrum *spectrum);
 

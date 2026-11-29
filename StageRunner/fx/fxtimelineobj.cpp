@@ -15,6 +15,7 @@ FxTimeLineObj::FxTimeLineObj(int posMs, int durationMs, const QString &label, in
 }
 
 FxTimeLineObj::FxTimeLineObj(const FxTimeLineObj &o)
+	: VarSet()
 {
 	init();
 	VarSet::cloneFrom(o);

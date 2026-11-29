@@ -142,17 +142,24 @@
     </layout>
    </item>
    <item>
-    <widget class="PsVuMeter" name="meterWidget" native="true">
-     <property name="sizePolicy">
-      <sizepolicy hsizetype="Preferred" vsizetype="MinimumExpanding">
-       <horstretch>0</horstretch>
-       <verstretch>0</verstretch>
-      </sizepolicy>
-     </property>
-     <property name="contextMenuPolicy">
-      <enum>Qt::CustomContextMenu</enum>
-     </property>
-    </widget>
+    <layout class="QHBoxLayout" name="meterLayout">
+     <item>
+      <widget class="PsVuMeter" name="meterWidget" native="true">
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Preferred" vsizetype="MinimumExpanding">
+         <horstretch>0</horstretch>
+         <verstretch>0</verstretch>
+        </sizepolicy>
+       </property>
+       <property name="contextMenuPolicy">
+        <enum>Qt::CustomContextMenu</enum>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="qsynthMeter" name="surroundMeterWidget" native="true"/>
+     </item>
+    </layout>
    </item>
    <item>
     <widget class="QFrame" name="fftFrame">
@@ -238,6 +245,11 @@
   </layout>
  </widget>
  <customwidgets>
+  <customwidget>
+   <class>qsynthMeter</class>
+   <extends>QWidget</extends>
+   <header>thirdparty/widget/qsynthmeter.h</header>
+  </customwidget>
   <customwidget>
    <class>qsynthKnob</class>
    <extends>QDial</extends>

@@ -261,7 +261,10 @@ void AudioControl::getAudioDevices()
 	QList<QAudioDeviceInfo> devList = QAudioDeviceInfo::availableDevices(QAudio::AudioOutput);
 	for (int t=0; t<devList.size(); t++) {
 		QAudioDeviceInfo &dev = devList[t];
-		bool default_format_supported = dev.isFormatSupported(default_format);
+		AudioFormat quadFormat = default_format;
+		quadFormat.setChannelCount(4);
+		quadFormat.setSampleRate(dev.preferredFormat().sampleRate());
+		bool default_format_supported = dev.isFormatSupported(default_format) || dev.isFormatSupported(quadFormat);
 		QString dev_name = dev.deviceName();
 		if (default_format_supported) {
 			m_audioDeviceNames.append(dev_name);
@@ -496,6 +499,8 @@ QString AudioControl::audioOutTypeToString(AUDIO::AudioOutputType type)
 		return "Mediaplayer";
 	case OUT_SDL2:
 		return "SDL2";
+	case OUT_MULTICHANNEL:
+		return "Multichannel I/O Audio Device (4 channels)";
 	default:
 		return "Unknown audio output";
 	}
@@ -505,6 +510,8 @@ bool AudioControl::isAudioOutAvailable(AUDIO::AudioOutputType type)
 {
 #ifdef IS_QT6
 	switch (type) {
+	case OUT_MULTICHANNEL:
+		return true;
 	case OUT_NONE:
 		return true;
 	case OUT_DEVICE:
@@ -522,6 +529,8 @@ bool AudioControl::isAudioOutAvailable(AUDIO::AudioOutputType type)
 	}
 #else
 	switch (type) {
+	case OUT_MULTICHANNEL:
+		return true;
 	case OUT_NONE:
 		return true;
 	case OUT_DEVICE:
@@ -1535,10 +1544,10 @@ void AudioControl::createMediaPlayInstances()
 		QString audioDevName = set->pSlotAudioDevice[t];
 		QString alternativeAudioDevName = set->pSlotAltAudioDevice[t];
 		if (!audioDevName.isEmpty() && audioDevName != "system default") {
-			if (outputType != OUT_DEVICE) {
+			if (outputType != OUT_DEVICE && outputType != OUT_MULTICHANNEL) {
 				if (!errmsg)
 					POPUPERRORMSG("Init audio", tr("There is a dedicated audio device specified for audio slot %1,\n"
-												   "but this is only supported for CLASSIC audio mode.\n"
+												   "but this is only supported for I/O Device and Multichannel audio modes.\n"
 												   "Multi device output not possible! Default audio from system will be used.").arg(t+1));
 				errmsg = true;
 				myApp.setModuleError(AppCentral::E_AUDIO_MULTI_OUT_FAIL);
@@ -1586,6 +1595,13 @@ void AudioControl::createMediaPlayInstances()
 		slot->slotNumber = t;
 		connect(slot,SIGNAL(audioCtrlMsgEmitted(AUDIO::AudioCtrlMsg)),this,SLOT(audioCtrlRepeater(AUDIO::AudioCtrlMsg)));
 		connect(this,SIGNAL(audioThreadCtrlMsgEmitted(AUDIO::AudioCtrlMsg)),slot,SLOT(audioCtrlReceiver(AUDIO::AudioCtrlMsg)));
+		connect(slot, &AudioSlot::meterChannelCountChanged, this, &AudioControl::meterChannelCountChanged);
+		connect(slot, &AudioSlot::vuLevelsChanged, this, [this](int slotnum, qreal fl, qreal fr, qreal sl, qreal sr) {
+			if (slotnum < 0 || slotnum >= audioSlots.size()) return;
+			const double volf = double(audioSlots.at(slotnum)->volume()) / MAX_VOLUME;
+			const double gain = (pow(10, volf) - 1) * 10 / 90;
+			emit vuLevelsChanged(slotnum, fl * gain, fr * gain, sl * gain, sr * gain);
+		});
 		connect(slot,SIGNAL(vuLevelChanged(int,qreal,qreal)),this,SLOT(_vuLevelChangedReceiver(int,qreal,qreal)));
 		connect(slot,SIGNAL(frqSpectrumChanged(int,FrqSpectrum*)),this,SLOT(_fftSpectrumChangedReceiver(int,FrqSpectrum*)));
 

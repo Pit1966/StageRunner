@@ -151,6 +151,13 @@ public slots:
 signals:
 	void audioCtrlMsgEmitted(const AUDIO::AudioCtrlMsg &msg);
 	void audioProgressChanged(int slotnum, FxAudioItem *fxaudio, int perMille);			///< this is not used for now!!
+	/**
+	 * @brief Report the level-meter channel count for an audio slot.
+	 * @param slot Audio slot index.
+	 * @param channels Number of meter channels (two or four).
+	 */
+	void meterChannelCountChanged(int slot, int channels);
+	void vuLevelsChanged(int slot, qreal frontLeft, qreal frontRight, qreal surroundLeft, qreal surroundRight);
 	void vuLevelChanged(int slotnum, qreal left, qreal right);
 	void frqSpectrumChanged(int slotnum, FrqSpectrum *spec);
 };

@@ -205,6 +205,13 @@ private:
 signals:
 	void audioCtrlMsgEmitted(AUDIO::AudioCtrlMsg msg);
 	void audioThreadCtrlMsgEmitted(AUDIO::AudioCtrlMsg msg);
+	/**
+	 * @brief Report the level-meter channel count for an audio slot.
+	 * @param slot Audio slot index.
+	 * @param channels Number of meter channels (two or four).
+	 */
+	void meterChannelCountChanged(int slot, int channels);
+	void vuLevelsChanged(int slot, qreal frontLeft, qreal frontRight, qreal surroundLeft, qreal surroundRight);
 	void vuLevelChanged(int slotnum, qreal left, qreal right);
 	void fftSpectrumChanged(int slotnum, FrqSpectrum * spec);
 	void masterVolumeChanged(int vol);

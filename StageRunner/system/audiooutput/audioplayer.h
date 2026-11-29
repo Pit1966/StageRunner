@@ -130,6 +130,12 @@ signals:
 	void statusChanged(AUDIO::AudioStatus status);
 	void mediaDurationChanged(qint64 ms);
 	void vuLevelChanged(qreal left, qreal right);
+	/**
+	 * @brief Report the number of channels to show in the level meter.
+	 * @param channels Two for mono/stereo or idle, four for quad/5.1 playback.
+	 */
+	void meterChannelCountChanged(int channels);
+	void vuLevelsChanged(qreal frontLeft, qreal frontRight, qreal surroundLeft, qreal surroundRight);
 	void frqSpectrumChanged(FrqSpectrum *spec);
 
 	// not used by all audio backends

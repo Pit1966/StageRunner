@@ -144,6 +144,7 @@ private slots:
 	void on_actionInfo_triggered();
 	void on_addFxSeqButton_clicked();
 	void on_actionConfigDefaultAudio_triggered(bool checked);
+	void on_actionMultichannel_audio_mode_triggered(bool checked);
 	void on_actionClassic_audio_mode_triggered(bool checked);
 	void on_actionExperimental_audio_mode_triggered(bool checked);
 	void on_actionUse_SDL_audio_triggered(bool arg1);

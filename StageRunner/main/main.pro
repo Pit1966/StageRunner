@@ -414,6 +414,8 @@ RESOURCES += \
 
 
 contains(DEFINES,IS_QT6) {
+HEADERS += ../system/audiooutput/multichannelaudiobuffer.h ../system/audiooutput/multichannelaudiobackend6.h ../system/audiooutput/multichannelaudiodevice6.h
+SOURCES += ../system/audiooutput/multichannelaudiobackend6.cpp ../system/audiooutput/multichannelaudiodevice6.cpp
 HEADERS += \
 ../gui/customwidget/psvideowidget6.h \
 ../system/audiooutput/audioiodevice6.h \
@@ -428,7 +430,10 @@ SOURCES += \
 }
 
 
+
 contains(DEFINES,IS_QT5) {
+HEADERS += ../system/audiooutput/multichannelaudiobuffer.h ../system/audiooutput/multichannelaudiobackend.h ../system/audiooutput/multichannelaudiodevice.h
+SOURCES += ../system/audiooutput/multichannelaudiobackend.cpp ../system/audiooutput/multichannelaudiodevice.cpp
 HEADERS += \
 	../gui/customwidget/psvideowidget.h \
 	../system/audiooutput/audioiodevice.h \
