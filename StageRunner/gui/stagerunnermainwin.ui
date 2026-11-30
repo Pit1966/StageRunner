@@ -527,8 +527,15 @@
    </property>
   </action>
   <action name="actionMultichannel_audio_mode">
-   <property name="checkable"><bool>true</bool></property>
-   <property name="text"><string>Audio mode: Multichannel (4 channels)</string></property>
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Audio mode: I/O Device (4 channels)</string>
+   </property>
+   <property name="toolTip">
+    <string>Audio mode: I/O Device with multi channel surround output support. (4 Channels)</string>
+   </property>
   </action>
   <action name="actionClassic_audio_mode">
    <property name="checkable">

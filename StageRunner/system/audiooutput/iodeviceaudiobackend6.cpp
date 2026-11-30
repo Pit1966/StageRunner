@@ -61,7 +61,19 @@ IODeviceAudioBackend::IODeviceAudioBackend(AudioSlot &audioChannel, const QStrin
 	connect(m_audioSink,SIGNAL(stateChanged(QAudio::State)),this,SLOT(onAudioOutputStatusChanged(QAudio::State)));
 	connect(m_audioIODev,SIGNAL(readReady()),this,SLOT(onAudioIODevReadReady()),Qt::QueuedConnection);
 	connect(m_audioIODev,SIGNAL(audioDurationDetected(qint64)),this,SLOT(onMediaDurationDetected(qint64)));
-	connect(m_audioIODev,SIGNAL(vuLevelChanged(qreal,qreal)),this,SIGNAL(vuLevelChanged(qreal,qreal)));
+    m_meterTimer = new QTimer(this);
+    m_meterTimer->setInterval(20);
+    m_meterTimer->setTimerType(Qt::PreciseTimer);
+    connect(m_meterTimer, &QTimer::timeout, this, [this]() {
+        // Keep the existing progress/fade checks ticking even between read bursts.
+        const auto format = m_audioSink->format();
+        // QIODevice::pos() counts bytes actually handed to Qt, excluding read-ahead.
+        const qint64 position = AudioLevelMeter::displayFrame(
+            m_audioIODev->pos(), m_audioSink->bufferSize(), m_audioSink->bytesFree(),
+            format.bytesPerFrame(), format.sampleRate(), m_meterDisplayOffsetMs);
+        m_audioIODev->takeVuLevel(position, m_meterLeft, m_meterRight);
+        emit vuLevelChanged(m_meterLeft * 1.8, m_meterRight * 1.8);
+    });
 	connect(m_audioIODev,SIGNAL(frqSpectrumChanged(FrqSpectrum*)),this,SIGNAL(frqSpectrumChanged(FrqSpectrum*)));
 }
 
@@ -151,6 +163,7 @@ qint64 IODeviceAudioBackend::currentPlayPosMs() const
 
 bool IODeviceAudioBackend::seekPlayPosMs(qint64 posMs)
 {
+	m_meterLeft = m_meterRight = 0;
 	return m_audioIODev->seekPlayPosMs(posMs);
 }
 
@@ -249,6 +262,18 @@ void IODeviceAudioBackend::onAudioOutputStatusChanged(QAudio::State state)
 		audiostatus = AUDIO_ERROR;
 		m_audioError = m_audioIODev->audioError();
 	}
+
+    if (audiostatus == AUDIO_RUNNING) {
+        if (!m_meterTimer->isActive())
+            m_meterTimer->start();
+    } else {
+        m_meterTimer->stop();
+        // Pause retains the windows for audio still queued in the output buffer.
+        if (state == QAudio::StoppedState) {
+            m_audioIODev->resetVuLevel();
+            m_meterLeft = m_meterRight = 0;
+        }
+    }
 
 	if (m_currentAudioStatus != audiostatus) {
 		m_currentAudioStatus = audiostatus;

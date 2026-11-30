@@ -76,6 +76,12 @@ win32:PLUGINDIR      = Plugins
 unix:!macx:PLUGINDIR = share/stagerunner/plugins
 macx:PLUGINDIR       = PlugIns/stagerunner
 
+# Device access rules
+unix:!macx:UDEVRULESDIR = /etc/udev/rules.d
+
+# Plugin metadata
+unix:!macx:METAINFODIR = $$INSTALLROOT/share/appdata
+
 # Translations
 win32:TRANSLATIONDIR      =
 unix:!macx:TRANSLATIONDIR = $$DATADIR/translations
@@ -150,8 +156,6 @@ win32 {
     conf.commands += echo \"$$LITERAL_HASH define QSETFORMAT QSettings::IniFormat,QSettings::UserScope,APP_ORG_DOMAIN\" >> $$CONFIGFILE &&
     conf.commands += echo \"$$LITERAL_HASH endif\" >> $$CONFIGFILE
 }
-
-
 
 
 

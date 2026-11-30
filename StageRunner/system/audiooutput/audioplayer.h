@@ -65,6 +65,7 @@ protected:
 	int m_audioIdleEventCount		= 0;	///< amount of QAudioDevice::Idle events. Used to check if audio buffer ist to small
 
 	// VU meter
+	int m_meterDisplayOffsetMs = 0;
 	double frame_energy_peak		= 0;
 	double sample_peak				= 0;
 
@@ -111,6 +112,14 @@ public:
 
 	virtual void setAudioBufferSize(int bytes) = 0;
 	virtual int audioBufferSize() const = 0;
+
+	/**
+	 * @brief Set the additional meter display delay used by IO-Device backends.
+	 * @param milliseconds Positive values delay the display; negative values advance it.
+	 * @note Set before playback starts; other backends do not use this adjustment.
+	 */
+	void setMeterDisplayOffsetMs(int milliseconds)
+	{ m_meterDisplayOffsetMs = qBound(-500, milliseconds, 1000); }
 
 	virtual void delayedStartEvent() {;}
 

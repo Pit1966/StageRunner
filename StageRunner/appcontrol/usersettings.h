@@ -40,6 +40,7 @@ public:
 	pstring pLastCondolidatePath;
 	pstring pLastHelpDocPath;
 	pint32 pAudioBufferSize;
+	pint32 pAudioMeterOffsetMs;
 	pint32 pDefaultAudioFadeoutTimeMs;
 	pbool pProhibitAudioDoubleStart;
 	pbool pLogarithmicVolDials;

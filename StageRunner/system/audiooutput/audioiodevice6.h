@@ -25,6 +25,7 @@
 #define AUDIOIODEVICE_H
 
 #include "audioformat.h"
+#include "audiolevelmeter.h"
 #include "system/commandsystem.h"
 #include "tool/psmovingaverage.h"
 #include "tool/frqspectrum.h"
@@ -74,8 +75,24 @@ public:
 	AudioFormat & audioFormat() const {return *audio_format;}
 
 	void setPanning(int pan, int maxPan);
+	/**
+	 * @brief Retrieve meter windows at the estimated output position.
+	 * @param displayFrame Played frame count with the manual display offset applied.
+	 * @param[out] left Left RMS amplitude; unchanged if the meter is busy.
+	 * @param[out] right Right RMS amplitude; unchanged if the meter is busy.
+	 * @return True if levels were copied without waiting for the meter mutex.
+	 */
+	bool takeVuLevel(qint64 displayFrame, qreal &left, qreal &right)
+	{ return m_levelMeter.take(displayFrame, left, right); }
+	/**
+	 * @brief Clear meter history after a lifecycle change.
+	 * @param restartStream True when opening a new stream resets QIODevice::pos().
+	 * @note May wait for a measurement; do not call from readData().
+	 */
+	void resetVuLevel(bool restartStream = false) { m_levelMeter.reset(restartStream); }
 
 private:
+	AudioLevelMeter m_levelMeter;
 	QString current_filename;
 	QElapsedTimer run_time;
 	QMutex m_mutex;

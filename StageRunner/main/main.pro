@@ -488,3 +488,5 @@ DISTFILES += \
     ../platforms/macos/libusb-nametool.pri \
     ../platforms/macos/mediaservice-nametool.pri \
     ../platforms/macos/platformplugins-nametool.pri
+
+HEADERS += ../system/audiooutput/audiolevelmeter.h

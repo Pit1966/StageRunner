@@ -15,7 +15,8 @@ FxTimeLineTrack::FxTimeLineTrack(TimeLineWidget *timeline, TRACK_TYPE type, int 
 }
 
 FxTimeLineTrack::FxTimeLineTrack(const FxTimeLineTrack &o)
-	: TimeLineTrack(o.m_timeline, o.m_type, o.m_trackID)
+	: VarSet()
+	, TimeLineTrack(o.m_timeline, o.m_type, o.m_trackID)
 {
 	init();
 	VarSet::cloneFrom(o);

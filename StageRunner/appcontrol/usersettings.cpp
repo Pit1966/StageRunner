@@ -66,8 +66,9 @@ void UserSettings::init()
 	addExistingVar(pLastProjectSavePath,"LastProjectSavePath");
 	addExistingVar(pLastCondolidatePath,"LastConsolidatePath");
 	addExistingVar(pLastHelpDocPath,"LastHelpDocPath");
-	addExistingVar(pAudioBufferSize,"AudioBufferSize",100,100000,18000);
+	addExistingVar(pAudioBufferSize,"AudioBufferSize",100,100000,19200);
 //				   ,QObject::tr("Audio buffer size for audio playback in the audio slots"));
+	addExistingVar(pAudioMeterOffsetMs,"AudioMeterOffsetMs",-500,1000,0);
 	addExistingVar(pDefaultAudioFadeoutTimeMs,"DefaultAudioFadeoutTimeMs",0,10000,5001);
 	addExistingVar(pProhibitAudioDoubleStart,"ProhibitAudioDoubleStart",true);
 	addExistingVar(pLogarithmicVolDials,"LogarithmicVolDials",true);

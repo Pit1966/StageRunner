@@ -128,6 +128,7 @@ AudioSlot::AudioSlot(AudioControl *parent, int pSlotNumber, AudioOutputType audi
 	if (parent->myApp.userSettings->pAudioBufferSize >= 16384 || debug > 0) {
 		m_audioPlayer->setAudioBufferSize(parent->myApp.userSettings->pAudioBufferSize);
 	}
+	m_audioPlayer->setMeterDisplayOffsetMs(parent->myApp.userSettings->pAudioMeterOffsetMs);
 	m_audioPlayer->activateSmallAudioBufferWorkaround(parent->isSmallAudioBufFix());
 
 	//Fadeout Timeline
@@ -241,6 +242,7 @@ bool AudioSlot::startFxAudio(FxAudioItem *fxa, Executer *exec, qint64 startPosMs
 		m_audioPlayer->setAudioBufferSize(m_audioCtrlUnit->myApp.userSettings->pAudioBufferSize);
 		LOGTEXT(tr("Set audio buffer size to: %1").arg(m_audioCtrlUnit->myApp.userSettings->pAudioBufferSize));
 	}
+	m_audioPlayer->setMeterDisplayOffsetMs(m_audioCtrlUnit->myApp.userSettings->pAudioMeterOffsetMs);
 	m_audioPlayer->activateSmallAudioBufferWorkaround(m_audioCtrlUnit->isSmallAudioBufFix());
 	if (m_audioCtrlUnit->isSmallAudioBufFix())
 		LOGTEXT(tr("Activate small audio buffer workaround (fix)"));

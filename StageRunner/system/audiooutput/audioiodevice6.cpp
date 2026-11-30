@@ -120,6 +120,7 @@ qint64 AudioIODevice::readData(char *data, qint64 maxlen)
 		for (int t=0; t<maxlen; t++) {
 			data[t] = 0;
 		}
+		calcVuLevel(data, maxlen, *audio_format);
 		return maxlen;
 	}
 
@@ -150,6 +151,7 @@ qint64 AudioIODevice::readData(char *data, qint64 maxlen)
 		for (int t=0; t<maxlen; t++) {
 			data[t] = 0;
 		}
+		calcVuLevel(data, maxlen, *audio_format);
 		return maxlen;
 	}
 
@@ -238,139 +240,50 @@ bool AudioIODevice::isDecoding() const
 
 
 /**
- * @brief Calculate RMS level of audio signal
- * @param data
- * @param size
- * @param audioFormat
+ * @brief Accumulate 10 ms RMS windows and process the optional frequency spectrum.
+ * @param data Read-only interleaved PCM data after panning.
+ * @param size Number of available bytes; incomplete trailing frames are ignored.
+ * @param audioFormat Format used to interpret the PCM data.
+ * @note The backend retrieves meter values every 20 ms through takeVuLevel();
+ * this function no longer emits a level signal for each audio read.
  */
 void AudioIODevice::calcVuLevel(const char *data, int size, const AudioFormat & audioFormat)
 {
-//	static QTime checktime;
-//	qDebug("calcLast %dms",checktime.elapsed());
-//	checktime.start();
+    const int channels = audioFormat.channelCount();
+    const int frameBytes = audioFormat.bytesPerFrame();
+    if (channels <= 0 || frameBytes <= 0 || size < frameBytes)
+        return;
+    const int frames = size / frameBytes;
 
-	qreal left = 0;
-	qreal right = 0;
-	qreal energy[4] = {0,0,0,0};
-	qreal peak[4] = {0,0,0,0};
-
-	int channels = audioFormat.channelCount();
-	qint64 frames = size / channels;
-
-	if (frames == 0) return;
-	// qDebug() << "calcVuLevel" << size << QThread::currentThread()->objectName();
-
-	switch (audioFormat.sampleFormat()) {
-	case AudioFormat::Int16:
-		{
-			const qint16 *dat = reinterpret_cast<const qint16*>(data);
-			frames /= 2;
-
-			for (int chan = 0; chan < channels; chan++) {
-				for (int frame = 0; frame<frames; frame++) {
-					const qint16 val = dat[frame*channels+chan];
-					const qreal valF = AudioFormat::pcm16ToReal(val);
-					if (valF > sample_peak)
-						sample_peak = valF;
-					if (valF > peak[chan])
-						peak[chan] = valF;
-
-					energy[chan] += valF * valF;
-					if (m_fftEnabled) {
-						switch (chan) {
-						case 0:
-							m_leftFFT.appendToBuffer(valF);
-							break;
-						case 1:
-							m_rightFFT.appendToBuffer(valF);
-							break;
-						}
-					}
-				}
-			}
-		}
-		break;
-	case AudioFormat::Int32:
-		{
-			const qint32 *dat = reinterpret_cast<const qint32*>(data);
-			frames /= 4;
-
-			for (int chan = 0; chan < channels; chan++) {
-				for (int frame = 0; frame<frames; frame++) {
-					const qint32 val = dat[frame*channels+chan];
-					const qreal valF = AudioFormat::pcm32ToReal(val);
-					if (valF > sample_peak)
-						sample_peak = valF;
-					if (valF > peak[chan])
-						peak[chan] = valF;
-
-					energy[chan] += valF * valF;
-					if (m_fftEnabled) {
-						switch (chan) {
-						case 0:
-							m_leftFFT.appendToBuffer(valF);
-							break;
-						case 1:
-							m_rightFFT.appendToBuffer(valF);
-							break;
-						}
-					}
-				}
-			}
-		}
-		break;
-
-	case AudioFormat::Float:
-		{
-			const float *dat = reinterpret_cast<const float*>(data);
-			frames /= 4;
-
-			for (int chan = 0; chan < channels; chan++) {
-				for (int frame = 0; frame<frames; frame++) {
-					const float val = dat[frame*channels+chan];
-					// const qreal valF = AudioIODevice::realToRealNorm(val,audioFormat);
-					const float valF = val;
-
-					if (valF > sample_peak)
-						sample_peak = valF;
-					if (valF > peak[chan])
-						peak[chan] = valF;
-
-					energy[chan] += valF * valF;
-					if (m_fftEnabled) {
-						switch (chan) {
-						case 0:
-							m_leftFFT.appendToBuffer(valF);
-							break;
-						case 1:
-							m_rightFFT.appendToBuffer(valF);
-							break;
-						}
-					}
-				}
-			}
-		}
-		break;
-	case AudioFormat::Uint8:
-	case AudioFormat::Unknown:
-		DEBUGERROR("Sampletype in audiostream unknown or unsupported");
-		return;
-	}
-
-	left = sqrt(energy[0] / frames);
-	right = sqrt(energy[1] / frames);
-
-	// qDebug("left:%f right:%f",left,right);
-	if (left/frames > frame_energy_peak)
-		frame_energy_peak = left/frames;
-
-	m_leftAvg->append(left);
-	m_rightAvg->append(right);
-
-	// double vl = m_leftAvg->currentAvg();
-	// double vr = m_rightAvg->currentAvg();
-
-	emit vuLevelChanged(left * 1.8,right * 1.8);
+    // Metering allocates no memory and never waits on the display thread.
+    // FFT retains its existing block processing and is independent of the meter.
+    auto process = [&](const auto *samples, auto normalize) {
+        m_levelMeter.process(samples, frames, channels, audioFormat.sampleRate(), normalize);
+        if (m_fftEnabled) {
+            for (int frame = 0; frame < frames; ++frame) {
+                m_leftFFT.appendToBuffer(normalize(samples[frame * channels]));
+                if (channels > 1)
+                    m_rightFFT.appendToBuffer(normalize(samples[frame * channels + 1]));
+            }
+        }
+    };
+    switch (audioFormat.sampleFormat()) {
+    case AudioFormat::Int16:
+        process(reinterpret_cast<const qint16 *>(data),
+                [](qint16 value) { return AudioFormat::pcm16ToReal(value); });
+        break;
+    case AudioFormat::Int32:
+        process(reinterpret_cast<const qint32 *>(data),
+                [](qint32 value) { return AudioFormat::pcm32ToReal(value); });
+        break;
+    case AudioFormat::Float:
+        process(reinterpret_cast<const float *>(data),
+                [](float value) { return qreal(value); });
+        break;
+    default:
+        DEBUGERROR("Sampletype in audiostream unknown or unsupported");
+        return;
+    }
 
 	if (m_fftEnabled) {
 		while (m_leftFFT.bufferFilled()) {
@@ -425,6 +338,7 @@ qint64 AudioIODevice::currentPlayPosUs() const
 
 bool AudioIODevice::seekPlayPosMs(qint64 posMs)
 {
+	resetVuLevel();
 	bool seekok = true;
 
 	qint64 seekpos = audio_format->bytesForDuration(posMs * 1000);
@@ -502,6 +416,7 @@ void AudioIODevice::calcPanning(char *data, int size, const	AudioFormat &audioFo
 
 void AudioIODevice::start(int loops)
 {
+	resetVuLevel(true);
 	QMutexLocker lock(&m_mutex);
 
 	setLoopCount(loops);
@@ -530,6 +445,7 @@ void AudioIODevice::start(int loops)
 
 void AudioIODevice::stop()
 {
+	resetVuLevel();
 	m_mutex.lock();
 
 	if (audio_decoder->isDecoding()) {

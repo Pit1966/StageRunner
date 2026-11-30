@@ -30,6 +30,7 @@
 #include <QObject>
 #include <QAudio>
 #include <QMutex>
+#include <QTimer>
 
 
 class AudioIODevice;
@@ -39,6 +40,9 @@ class IODeviceAudioBackend : public AudioPlayer
 {
 	Q_OBJECT
 private:
+	QTimer *m_meterTimer;
+	qreal m_meterLeft = 0;
+	qreal m_meterRight = 0;
 	AudioIODevice *m_audioIODev;
 	QAudioSink *m_audioSink;
 	QAudio::State m_currentOutputState;

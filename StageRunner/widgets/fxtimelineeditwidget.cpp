@@ -425,6 +425,10 @@ bool FxTimeLineEditWidget::copyToFxTimeLineItem(FxTimeLineItem *fxt)
 	return m_timeline->copyToFxTimeLineItem(fxt);
 }
 
+/**
+ * @brief FxTimeLineEditWidget::stopRunningTimeLine
+ * @return
+ */
 bool FxTimeLineEditWidget::stopRunningTimeLine()
 {
 	if (!m_timelineExecuter) {
@@ -445,7 +449,7 @@ bool FxTimeLineEditWidget::stopRunningTimeLine()
 	m_timelineExecuter->setStopAllAtFinishFlag();
 	m_timelineExecuter->setFinish();
 
-	return false;
+	return true;
 }
 
 void FxTimeLineEditWidget::onChildRunStatusChanged(int runStatus)

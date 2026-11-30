@@ -105,6 +105,7 @@ void SetupWidget::copy_settings_to_gui()
 	UserSettings *set = myapp->userSettings;
 
 	audioBufferSizeEdit->setText(QString::number(set->pAudioBufferSize));
+	audioMeterOffsetSpin->setValue(set->pAudioMeterOffsetMs);
 	defaultAudioFadeOutMsSpin->setValue(set->pDefaultAudioFadeoutTimeMs);
 
 	// Styles
@@ -228,6 +229,7 @@ void SetupWidget::copy_gui_to_settings()
 {
 	UserSettings *set = myapp->userSettings;
 	set->pAudioBufferSize = audioBufferSizeEdit->text().toInt();
+	set->pAudioMeterOffsetMs = audioMeterOffsetSpin->value();
 	set->pDefaultAudioFadeoutTimeMs = defaultAudioFadeOutMsSpin->value();
 
 	set->pApplicationGuiStyle = appStyleCombo->currentText();
