@@ -1,6 +1,7 @@
 // StageRunner - Copyright (C) 2026 Peter Steinmeyer
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "multichannelaudiobackend6.h"
+#include "audiobuffersettings.h"
 #include "multichannelaudiodevice6.h"
 #include "multichannelaudiobuffer.h"
 #include "audioformat.h"
@@ -286,6 +287,7 @@ void MultiChannelAudioBackend::setPanning(int pan, int maximum)
  */
 void MultiChannelAudioBackend::setAudioBufferSize(int bytes)
 {
+    m_bufferDurationMs = 0;
     m_bufferSize = bytes;
     if (m_output && m_output->state() == QAudio::StoppedState)
         applyOutputBufferSize();
@@ -299,12 +301,14 @@ void MultiChannelAudioBackend::applyOutputBufferSize()
 {
     // Qt 6 has no device realm; use frame alignment without the Qt 5 Pulse workaround.
     const QString realm;
-    const int effective = MultiChannelAudio::outputBufferSize(m_bufferSize, m_output->format(), realm);
+    const int requested = m_bufferDurationMs > 0
+        ? AudioBufferSettings::bytesForDuration(m_bufferDurationMs, m_output->format()) : m_bufferSize;
+    const int effective = MultiChannelAudio::outputBufferSize(requested, m_output->format(), realm);
     if (effective > 0 && m_output->bufferSize() != effective) {
         m_output->setBufferSize(effective);
-        if (effective != m_bufferSize)
+        if (effective != requested)
             LOGTEXT(tr("Multichannel audio: align output buffer from %1 to %2 bytes for %3.")
-                    .arg(m_bufferSize).arg(effective).arg(realm));
+                    .arg(requested).arg(effective).arg(realm));
     }
 }
 
@@ -406,4 +410,16 @@ void MultiChannelAudioBackend::processSamples(const QByteArray &samples, quint64
     }
     emit vuLevelsChanged(1.8 * std::sqrt(energy[0] / frames), 1.8 * std::sqrt(energy[1] / frames),
                          1.8 * std::sqrt(energy[2] / frames), 1.8 * std::sqrt(energy[3] / frames));
+}
+
+/**
+ * @brief Store a buffer duration until the source's actual output format is available.
+ * @param milliseconds Requested duration, clamped to the user setting range.
+ * @note A stopped output is updated immediately; an active output uses it on its next start.
+ */
+void MultiChannelAudioBackend::setAudioBufferDurationMs(int milliseconds)
+{
+    m_bufferDurationMs = qBound(AudioBufferSettings::MinimumMs, milliseconds, AudioBufferSettings::MaximumMs);
+    if (m_output && m_output->state() == QAudio::StoppedState)
+        applyOutputBufferSize();
 }

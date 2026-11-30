@@ -39,6 +39,7 @@ class IODeviceAudioBackend : public AudioPlayer
 {
 	Q_OBJECT
 private:
+	QString m_audioDeviceRealm;
 	QTimer *m_meterTimer;
 	qreal m_meterLeft = 0;
 	qreal m_meterRight = 0;

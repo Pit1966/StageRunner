@@ -433,7 +433,7 @@ Enables volume control on your light console</string>
        <item row="0" column="0">
         <widget class="QLabel" name="label_2">
          <property name="text">
-          <string>Audio buffer size (bytes)</string>
+          <string>Audio buffer size (ms)</string>
          </property>
         </widget>
        </item>

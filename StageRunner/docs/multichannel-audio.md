@@ -46,7 +46,11 @@ On Qt 5/PulseAudio (also exposed as the Linux “default” plugin), an explicit
 output-buffer size is rounded up to complete 20 ms periods, with a minimum of
 two periods. This prevents a prebuffering stall with small/custom sizes. For
 four channels at 48 kHz, a request of 12,000 bytes becomes 15,360 bytes. The
-user setting is retained; the backend reports/logs the effective size. Qt 6
+user setting is retained; the backend reports/logs the effective size. The configuration
+field now uses milliseconds (default 100 ms), converted using the actual output
+sample rate and channel count. Values below 40 ms are highlighted as an advisory
+warning. Legacy byte settings migrate using the 48 kHz stereo IO-Device format;
+legacy values below 16,384 bytes, previously ignored, migrate to 100 ms. Qt 6
 aligns requested buffer sizes to whole frames without the Qt 5 PulseAudio workaround.
 
 Per-slot device selection, including the existing alternative-device lookup,

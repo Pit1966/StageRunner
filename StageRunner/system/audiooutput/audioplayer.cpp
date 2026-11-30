@@ -22,6 +22,7 @@
 //=======================================================================
 
 #include "system/audiooutput/audioformat.h"
+#include "system/audiooutput/audiobuffersettings.h"
 #include "system/audiooutput/audioplayer.h"
 #include "system/log.h"
 #include "system/audioslot.h"
@@ -290,4 +291,15 @@ void AudioPlayer::timerEvent(QTimerEvent *event)
 		qDebug() << "Start Delay Timer killed";
 		delayedStartEvent();
 	}
+}
+
+/**
+ * @brief Apply an output buffer duration using the fixed stereo IO-Device format.
+ * @param milliseconds Requested buffer duration in milliseconds.
+ * @note Variable-format backends override this method; unsupported backends retain
+ * their existing no-op setAudioBufferSize() behavior.
+ */
+void AudioPlayer::setAudioBufferDurationMs(int milliseconds)
+{
+    setAudioBufferSize(AudioBufferSettings::bytesForDuration(milliseconds, AudioFormat::defaultFormat()));
 }

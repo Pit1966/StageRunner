@@ -39,7 +39,8 @@ public:
 	pstring pLastAudioTrackImportPath;
 	pstring pLastCondolidatePath;
 	pstring pLastHelpDocPath;
-	pint32 pAudioBufferSize;
+	pint32 pAudioBufferSize;		///< Legacy byte setting, retained for migration.
+	pint32 pAudioBufferDurationMs;
 	pint32 pAudioMeterOffsetMs;
 	pint32 pDefaultAudioFadeoutTimeMs;
 	pbool pProhibitAudioDoubleStart;

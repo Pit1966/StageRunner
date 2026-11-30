@@ -490,3 +490,5 @@ DISTFILES += \
     ../platforms/macos/platformplugins-nametool.pri
 
 HEADERS += ../system/audiooutput/audiolevelmeter.h
+
+HEADERS += ../system/audiooutput/audiobuffersettings.h

@@ -22,6 +22,7 @@
 //=======================================================================
 
 #include "iodeviceaudiobackend.h"
+#include "multichannelaudiobuffer.h"
 #include "audioiodevice.h"
 #include "system/audioslot.h"
 #include "system/log.h"
@@ -37,6 +38,7 @@ IODeviceAudioBackend::IODeviceAudioBackend(AudioSlot &audioChannel, const QStrin
 	, m_currentOutputState(QAudio::StoppedState)
 	, m_currentAudioStatus(AUDIO_NO_STATE)
 {
+	m_audioDeviceRealm = QAudioDeviceInfo::defaultOutputDevice().realm();
 	// No AudioIODevice SoundOutputSupport for MAC OS X
 	m_audioIODev = new AudioIODevice(AudioFormat::defaultFormat());
 	if (m_audioIODev->audioError()) {
@@ -51,6 +53,7 @@ IODeviceAudioBackend::IODeviceAudioBackend(AudioSlot &audioChannel, const QStrin
 		bool ok;
 		QAudioDeviceInfo dev = AudioIODevice::getAudioDeviceInfo(devName, &ok);
 		if (ok) {
+			m_audioDeviceRealm = dev.realm();
 			m_audioOutput = new QAudioOutput(dev, AudioFormat::defaultFormat(),this);
 		} else {
 			m_audioOutput = new QAudioOutput(AudioFormat::defaultFormat(),this);
@@ -193,9 +196,19 @@ AudioStatus IODeviceAudioBackend::state() const
 	return AUDIO_STOPPED;
 }
 
+/**
+ * @brief Apply a frame-aligned buffer request, respecting Qt 5 PulseAudio periods.
+ * @param bytes Requested PCM buffer size in bytes.
+ * @note PulseAudio uses complete 20 ms periods and at least 40 ms to avoid prebuffer stalls.
+ */
 void IODeviceAudioBackend::setAudioBufferSize(int bytes)
 {
-	m_audioOutput->setBufferSize(bytes);
+    const int effective = MultiChannelAudio::outputBufferSize(bytes, m_audioOutput->format(), m_audioDeviceRealm);
+    if (effective > 0) {
+        m_audioOutput->setBufferSize(effective);
+        if (effective != bytes)
+            LOGTEXT(tr("IO-Device audio: align output buffer from %1 to %2 bytes.").arg(bytes).arg(effective));
+    }
 }
 
 int IODeviceAudioBackend::audioBufferSize() const

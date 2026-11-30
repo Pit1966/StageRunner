@@ -48,6 +48,7 @@ public:
 private:
 	void init();
 	void initGui();
+	void updateAudioBufferWarning();
 	void copy_settings_to_gui();
 	void copy_gui_to_settings();
 	void update_dmx_mapping_table(QLCIOPlugin *plugin);

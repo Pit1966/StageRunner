@@ -44,6 +44,7 @@ public:
      */
     AUDIO::AudioStatus state() const override { return m_status; }
     void setAudioBufferSize(int bytes) override;
+    void setAudioBufferDurationMs(int milliseconds) override;
     int audioBufferSize() const override;
     void delayedStartEvent() override;
 
@@ -65,6 +66,7 @@ private:
     bool m_paused = false;
     bool m_stopping = false;
     int m_bufferSize = 0;
+    int m_bufferDurationMs = 0;
     qreal m_volumeGain = 1;
 };
 #endif

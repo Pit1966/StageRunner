@@ -125,9 +125,7 @@ AudioSlot::AudioSlot(AudioControl *parent, int pSlotNumber, AudioOutputType audi
 	if (m_lastAudioError == AUDIO_ERR_NONE || m_lastAudioError == AUDIO_ERR_DECODER ) {
 	}
 
-	if (parent->myApp.userSettings->pAudioBufferSize >= 16384 || debug > 0) {
-		m_audioPlayer->setAudioBufferSize(parent->myApp.userSettings->pAudioBufferSize);
-	}
+	m_audioPlayer->setAudioBufferDurationMs(parent->myApp.userSettings->pAudioBufferDurationMs);
 	m_audioPlayer->setMeterDisplayOffsetMs(parent->myApp.userSettings->pAudioMeterOffsetMs);
 	m_audioPlayer->activateSmallAudioBufferWorkaround(parent->isSmallAudioBufFix());
 
@@ -238,10 +236,8 @@ bool AudioSlot::startFxAudio(FxAudioItem *fxa, Executer *exec, qint64 startPosMs
 	}
 
 	// Set Audio Buffer Size
-	if (m_audioCtrlUnit->myApp.userSettings->pAudioBufferSize  >= 16384 || debug > 0) {
-		m_audioPlayer->setAudioBufferSize(m_audioCtrlUnit->myApp.userSettings->pAudioBufferSize);
-		LOGTEXT(tr("Set audio buffer size to: %1").arg(m_audioCtrlUnit->myApp.userSettings->pAudioBufferSize));
-	}
+	m_audioPlayer->setAudioBufferDurationMs(m_audioCtrlUnit->myApp.userSettings->pAudioBufferDurationMs);
+	LOGTEXT(tr("Requested audio buffer duration: %1 ms").arg(m_audioCtrlUnit->myApp.userSettings->pAudioBufferDurationMs));
 	m_audioPlayer->setMeterDisplayOffsetMs(m_audioCtrlUnit->myApp.userSettings->pAudioMeterOffsetMs);
 	m_audioPlayer->activateSmallAudioBufferWorkaround(m_audioCtrlUnit->isSmallAudioBufFix());
 	if (m_audioCtrlUnit->isSmallAudioBufFix())

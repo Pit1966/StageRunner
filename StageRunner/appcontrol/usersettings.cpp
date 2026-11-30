@@ -27,6 +27,7 @@
 #include "configrev.h"
 
 #include <QDir>
+#include "system/audiooutput/audiobuffersettings.h"
 
 UserSettings::UserSettings()
 	: VarSet()
@@ -34,6 +35,10 @@ UserSettings::UserSettings()
 	init();
 
 	readFromPref();
+
+	// Zero identifies configurations written before the duration setting existed.
+	if (pAudioBufferDurationMs == 0)
+		pAudioBufferDurationMs = AudioBufferSettings::legacyDurationMs(pAudioBufferSize);
 
 	pStartCount = pStartCount + 1;
 
@@ -67,6 +72,7 @@ void UserSettings::init()
 	addExistingVar(pLastCondolidatePath,"LastConsolidatePath");
 	addExistingVar(pLastHelpDocPath,"LastHelpDocPath");
 	addExistingVar(pAudioBufferSize,"AudioBufferSize",100,100000,19200);
+	addExistingVar(pAudioBufferDurationMs,"AudioBufferDurationMs",0,AudioBufferSettings::MaximumMs,0);
 //				   ,QObject::tr("Audio buffer size for audio playback in the audio slots"));
 	addExistingVar(pAudioMeterOffsetMs,"AudioMeterOffsetMs",-500,1000,0);
 	addExistingVar(pDefaultAudioFadeoutTimeMs,"DefaultAudioFadeoutTimeMs",0,10000,5001);

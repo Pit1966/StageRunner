@@ -38,6 +38,7 @@
 #include "system/variantmapserializer.h"
 
 #include <QtWidgets>
+#include "system/audiooutput/audiobuffersettings.h"
 #include <QSettings>
 
 SetupWidget::SetupWidget(AppCentral *app_central, QWidget *parent)
@@ -82,6 +83,14 @@ void SetupWidget::init()
 
 void SetupWidget::initGui()
 {
+	QIntValidator *bufferValidator = new QIntValidator(AudioBufferSettings::MinimumMs,
+		AudioBufferSettings::MaximumMs, audioBufferSizeEdit);
+	QLocale bufferLocale = QLocale::c();
+	bufferLocale.setNumberOptions(QLocale::RejectGroupSeparator);
+	bufferValidator->setLocale(bufferLocale);
+	audioBufferSizeEdit->setValidator(bufferValidator);
+	connect(audioBufferSizeEdit, &QLineEdit::textChanged, this, &SetupWidget::updateAudioBufferWarning);
+	updateAudioBufferWarning();
 	QHBoxLayout *lay1 = new QHBoxLayout;
 	QHBoxLayout *lay2 = new QHBoxLayout;
 
@@ -104,7 +113,7 @@ void SetupWidget::copy_settings_to_gui()
 {
 	UserSettings *set = myapp->userSettings;
 
-	audioBufferSizeEdit->setText(QString::number(set->pAudioBufferSize));
+	audioBufferSizeEdit->setText(QString::number(set->pAudioBufferDurationMs));
 	audioMeterOffsetSpin->setValue(set->pAudioMeterOffsetMs);
 	defaultAudioFadeOutMsSpin->setValue(set->pDefaultAudioFadeoutTimeMs);
 
@@ -228,7 +237,7 @@ void SetupWidget::copy_settings_to_gui()
 void SetupWidget::copy_gui_to_settings()
 {
 	UserSettings *set = myapp->userSettings;
-	set->pAudioBufferSize = audioBufferSizeEdit->text().toInt();
+	set->pAudioBufferDurationMs = audioBufferSizeEdit->text().toInt();
 	set->pAudioMeterOffsetMs = audioMeterOffsetSpin->value();
 	set->pDefaultAudioFadeoutTimeMs = defaultAudioFadeOutMsSpin->value();
 
@@ -310,6 +319,10 @@ void SetupWidget::copy_gui_to_settings()
 
 void SetupWidget::on_okButton_clicked()
 {
+	if (!audioBufferSizeEdit->hasAcceptableInput()) {
+		audioBufferSizeEdit->setFocus();
+		return;
+	}
 	copy_gui_to_settings();
 	if (m_updatePluginMapFlag) {
 		myapp->pluginCentral->updatePluginMappingInformation();
@@ -639,3 +652,28 @@ void SetupWidget::on_updateLinesButton_clicked()
 }
 
 
+
+/**
+ * @brief Highlight short or invalid audio buffer durations while editing.
+ * @note Values below 40 ms are allowed but carry an underrun warning. Invalid
+ * input disables saving; the warning threshold is advisory, not a hardware guarantee.
+ */
+void SetupWidget::updateAudioBufferWarning()
+{
+    const bool valid = audioBufferSizeEdit->hasAcceptableInput();
+    const bool shortBuffer = valid && audioBufferSizeEdit->text().toInt() < AudioBufferSettings::WarningBelowMs;
+    audioBufferSizeEdit->setStyleSheet(!valid || shortBuffer
+        ? QStringLiteral("QLineEdit { background-color: #ffe0e0; color: #900000; border: 1px solid #c00000; }")
+        : QString());
+    okButton->setEnabled(valid);
+    if (!valid) {
+        audioBufferSizeEdit->setToolTip(tr("Enter a whole number between %1 and %2 ms.")
+            .arg(AudioBufferSettings::MinimumMs).arg(AudioBufferSettings::MaximumMs));
+    } else if (shortBuffer) {
+        audioBufferSizeEdit->setToolTip(tr("Below %1 ms: increased risk of audio dropouts. Increase the buffer if playback crackles. The actual minimum depends on the audio device and system load.")
+            .arg(AudioBufferSettings::WarningBelowMs));
+    } else {
+        audioBufferSizeEdit->setToolTip(tr("Requested audio buffer duration in milliseconds. Default: %1 ms. Applies on the next playback; the audio system may use a different size.")
+            .arg(AudioBufferSettings::DefaultMs));
+    }
+}

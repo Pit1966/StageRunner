@@ -112,6 +112,7 @@ public:
 
 	virtual void setAudioBufferSize(int bytes) = 0;
 	virtual int audioBufferSize() const = 0;
+	virtual void setAudioBufferDurationMs(int milliseconds);
 
 	/**
 	 * @brief Set the additional meter display delay used by IO-Device backends.
