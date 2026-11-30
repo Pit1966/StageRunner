@@ -64,6 +64,12 @@ MultiChannelAudioBackend::~MultiChannelAudioBackend()
  */
 bool MultiChannelAudioBackend::setSourceFilename(const QString &path, const QString &fxName)
 {
+    return setSourceFilename(path, fxName, QAudioFormat());
+}
+
+bool MultiChannelAudioBackend::setSourceFilename(const QString &path, const QString &fxName,
+                                               const QAudioFormat &decodeFormat)
+{
     stop();
     if (!QFile::exists(path))
         return false;
@@ -105,10 +111,12 @@ bool MultiChannelAudioBackend::setSourceFilename(const QString &path, const QStr
         if (ms > 0)
             emit mediaDurationChanged(ms);
     });
-    // Preserve the decoder's native channel count and sample rate. Requesting quad
-    // here could downmix center/LFE before we have a chance to discard them.
+    // Qt 5/GStreamer cannot negotiate planar AAC through its native-audio
+    // pipeline. A complete PCM format enables conversion to interleaved audio.
+    // Preserve the SOURCE channel count: requesting quad for 5.1 would mix
+    // center/LFE into the outputs before our routing can discard them.
     m_decoder->setSourceFilename(path);
-    m_decoder->setAudioFormat(QAudioFormat());
+    m_decoder->setAudioFormat(decodeFormat);
     m_decoder->start();
     return m_audioError == AUDIO_ERR_NONE;
 }

@@ -21,6 +21,9 @@
 //  Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 //=======================================================================
 
+#include <QtEndian>
+#include <cstring>
+#include <limits>
 #include "system/audiooutput/audioformat.h"
 #include "system/audiooutput/audiobuffersettings.h"
 #include "system/audiooutput/audioplayer.h"
@@ -90,9 +93,72 @@ bool AudioPlayer::setSourceFilename(const QString &path, const QString &fxName)
 void AudioPlayer::calcPanning(char *data, int size, const AudioFormat &audioFormat)
 {
 	int channels = audioFormat.channelCount();
+	if (!data || size <= 0 || channels <= 0)
+		return;
 	qint64 frames = size / channels;
 
 	switch (audioFormat.sampleFormat()) {
+	case AudioFormat::Int32: {
+		frames /= sizeof(qint32);
+		for (int chan = 0; chan < qMin(channels, 2); ++chan) {
+			const double gain = chan == 0 ? m_panVolLeft : m_panVolRight;
+			if (gain == 1.0)
+				continue;
+			for (qint64 frame = 0; frame < frames; ++frame) {
+				char *sample = data + (frame * channels + chan) * sizeof(qint32);
+#ifdef IS_QT5
+				qint32 value = audioFormat.byteOrder() == QAudioFormat::LittleEndian
+					? qFromLittleEndian<qint32>(sample) : qFromBigEndian<qint32>(sample);
+#else
+				qint32 value;
+				std::memcpy(&value, sample, sizeof(value));
+#endif
+				const double scaled = qBound(double(std::numeric_limits<qint32>::min()),
+					double(value) * gain, double(std::numeric_limits<qint32>::max()));
+				value = qint32(qRound64(scaled));
+#ifdef IS_QT5
+				if (audioFormat.byteOrder() == QAudioFormat::LittleEndian)
+					qToLittleEndian(value, sample);
+				else
+					qToBigEndian(value, sample);
+#else
+				std::memcpy(sample, &value, sizeof(value));
+#endif
+			}
+		}
+		break;
+	}
+	case AudioFormat::Float: {
+		frames /= sizeof(float);
+		for (int chan = 0; chan < qMin(channels, 2); ++chan) {
+			const double gain = chan == 0 ? m_panVolLeft : m_panVolRight;
+			if (gain == 1.0)
+				continue;
+			for (qint64 frame = 0; frame < frames; ++frame) {
+				char *sample = data + (frame * channels + chan) * sizeof(float);
+#ifdef IS_QT5
+				quint32 bits = audioFormat.byteOrder() == QAudioFormat::LittleEndian
+					? qFromLittleEndian<quint32>(sample) : qFromBigEndian<quint32>(sample);
+				float value;
+				std::memcpy(&value, &bits, sizeof(value));
+#else
+				float value;
+				std::memcpy(&value, sample, sizeof(value));
+#endif
+				value = gain == 0.0 ? 0.0f : float(value * gain);
+#ifdef IS_QT5
+				std::memcpy(&bits, &value, sizeof(bits));
+				if (audioFormat.byteOrder() == QAudioFormat::LittleEndian)
+					qToLittleEndian(bits, sample);
+				else
+					qToBigEndian(bits, sample);
+#else
+				std::memcpy(sample, &value, sizeof(value));
+#endif
+			}
+		}
+		break;
+	}
 	case AudioFormat::Int16:
 		{
 			qint16 *dat = reinterpret_cast<qint16*>(data);

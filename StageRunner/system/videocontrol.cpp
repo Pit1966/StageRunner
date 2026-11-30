@@ -216,6 +216,13 @@ bool VideoControl::setVideoVolume(int slotnum, int vol)
 	return false;
 }
 
+void VideoControl::setVideoPanning(int slotnum, int pan)
+{
+	VideoPlayer *vp = myApp.unitAudio->videoPlayer();
+	if (vp && vp->slotNumber() == slotnum)
+		QMetaObject::invokeMethod(vp->mediaPlayer(), [vp, pan] { vp->setPanning(pan); });
+}
+
 bool VideoControl::setVideoMasterVolume(int vol)
 {
 	VideoPlayer *vp = myApp.unitAudio->videoPlayer();

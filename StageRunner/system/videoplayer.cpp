@@ -23,6 +23,7 @@
 
 #include "videoplayer.h"
 #include "videocontrol.h"
+#include "videoclipaudio.h"
 #include "customwidget/psvideowidget.h"
 #include "log.h"
 #include "fxclipitem.h"
@@ -37,6 +38,7 @@ using namespace VIDEO;
 
 VideoPlayer::VideoPlayer(VideoControl *unitVideo, PsVideoWidget *videoWid)
 	: QMediaPlayer()
+	, m_clipAudio(new VideoClipAudio(this))
 	, m_videoCtrl(unitVideo)
 	, m_videoWid(videoWid)
 	, loopTarget(1)
@@ -243,7 +245,13 @@ void VideoPlayer::setVolume(int vol)
 	// qDebug() << "set volume" << vol << "master" << m_currentMasterVolume << "final" << level;
 
 	QMediaPlayer::setVolume(level);
+	m_clipAudio->setVolume(level / 100.0);
 	m_currentVolume = vol;
+}
+
+void VideoPlayer::setPanning(int pan)
+{
+	m_clipAudio->setPanning(pan);
 }
 
 void VideoPlayer::setMasterVolume(int vol)
@@ -516,6 +524,8 @@ bool VideoPlayer::_playVideoClip(FxClipItem *fxc, FxClipItem *old_fxc, int slotN
 	if (!m_videoCtrl->startFxClipItemInSlot(fxc, slotNum))
 		return false;
 
+
+	m_clipAudio->prepare(fxc, slotNum);
 
 	// now set media file
 	this->setMedia(QUrl::fromLocalFile(fxc->filePath()));

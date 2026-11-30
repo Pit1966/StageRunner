@@ -12,3 +12,6 @@ equals(QT_MAJOR_VERSION, 6) {
     SOURCES += ../../system/audiooutput/multichannelaudiodevice.cpp
     HEADERS += ../../system/audiooutput/multichannelaudiodevice.h
 }
+
+SOURCES += ../../system/audiooutput/audiofileinfo.cpp
+HEADERS += ../../system/audiooutput/audiofileinfo.h

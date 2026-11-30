@@ -1016,6 +1016,10 @@ void AudioSlot::_setVolume(int vol)
 
 void AudioSlot::_setPanning(int pan)
 {
+	if (m_runStatus == VIDEO_RUNNING) {
+		AppCentral::ref().unitVideo->setVideoPanning(slotNumber, pan);
+		return;
+	}
 
 	m_audioPlayer->setPanning(pan, MAX_PAN);
 }

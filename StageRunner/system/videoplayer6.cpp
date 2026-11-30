@@ -23,6 +23,7 @@
 
 #include "videoplayer6.h"
 #include "videocontrol.h"
+#include "videoclipaudio.h"
 #include "customwidget/psvideowidget6.h"
 #include "log.h"
 #include "fxclipitem.h"
@@ -39,6 +40,7 @@ using namespace VIDEO;
 
 VideoPlayer::VideoPlayer(VideoControl *parent, PsVideoWidget *videoWid)
 	: QMediaPlayer()
+	, m_clipAudio(new VideoClipAudio(this))
 	, m_videoCtrl(parent)
 	, m_videoWid(videoWid)
 	, m_audioOut(new QAudioOutput())
@@ -252,7 +254,13 @@ void VideoPlayer::setVolume(int vol)
 	// qDebug() << "set volume" << vol << "master" << m_currentMasterVolume << "final" << level;
 
 	m_audioOut->setVolume(level);
+	m_clipAudio->setVolume(level);
 	m_currentVolume = vol;
+}
+
+void VideoPlayer::setPanning(int pan)
+{
+	m_clipAudio->setPanning(pan);
 }
 
 void VideoPlayer::setMasterVolume(int vol)
@@ -509,6 +517,7 @@ bool VideoPlayer::_playVideoClip(FxClipItem *fxc, FxClipItem *old_fxc, int slotN
 
 
 	// now set media file
+	m_clipAudio->prepare(fxc, slotNum);
 	this->setSource(QUrl::fromLocalFile(fxc->filePath()));
 	if (m_viewState >= VIEW_PIC_VISIBLE) {
 		if (m_videoWid->isPicClipVisible(0))

@@ -21,6 +21,9 @@
 //  Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 //=======================================================================
 
+#include <QtEndian>
+#include <cstring>
+#include <limits>
 #include "audioiodevice.h"
 #include "audioformat.h"
 #include "../system/log.h"
@@ -235,8 +238,8 @@ void AudioIODevice::setPanning(int pan, int maxPan)
 										 QAudio::LogarithmicVolumeScale,
 										 QAudio::LinearVolumeScale);
 	m_panVolRight = QAudio::convertVolume(m_panVolRight,
-										 QAudio::LogarithmicVolumeScale,
-										 QAudio::LinearVolumeScale);
+										  QAudio::LogarithmicVolumeScale,
+										  QAudio::LinearVolumeScale);
 
 	// panning vol calculation option 2
 	// m_panVolLeft = qreal(maxPan - pan) / maxPan;
@@ -262,41 +265,41 @@ bool AudioIODevice::isDecoding() const
  */
 void AudioIODevice::calcVuLevel(const char *data, int size, const AudioFormat & audioFormat)
 {
-    const int channels = audioFormat.channelCount();
-    const int frameBytes = audioFormat.bytesPerFrame();
-    if (channels <= 0 || frameBytes <= 0 || size < frameBytes)
-        return;
-    const int frames = size / frameBytes;
+	const int channels = audioFormat.channelCount();
+	const int frameBytes = audioFormat.bytesPerFrame();
+	if (channels <= 0 || frameBytes <= 0 || size < frameBytes)
+		return;
+	const int frames = size / frameBytes;
 
-    // Metering allocates no memory and never waits on the display thread.
-    // FFT retains its existing block processing and is independent of the meter.
-    auto process = [&](const auto *samples, auto normalize) {
-        m_levelMeter.process(samples, frames, channels, audioFormat.sampleRate(), normalize);
-        if (m_fftEnabled) {
-            for (int frame = 0; frame < frames; ++frame) {
-                m_leftFFT.appendToBuffer(normalize(samples[frame * channels]));
-                if (channels > 1)
-                    m_rightFFT.appendToBuffer(normalize(samples[frame * channels + 1]));
-            }
-        }
-    };
-    switch (audioFormat.sampleFormat()) {
-    case AudioFormat::Int16:
-        process(reinterpret_cast<const qint16 *>(data),
-                [](qint16 value) { return AudioFormat::pcm16ToReal(value); });
-        break;
-    case AudioFormat::Int32:
-        process(reinterpret_cast<const qint32 *>(data),
-                [](qint32 value) { return AudioFormat::pcm32ToReal(value); });
-        break;
-    case AudioFormat::Float:
-        process(reinterpret_cast<const float *>(data),
-                [](float value) { return qreal(value); });
-        break;
-    default:
-        DEBUGERROR("Sampletype in audiostream unknown or unsupported");
-        return;
-    }
+	// Metering allocates no memory and never waits on the display thread.
+	// FFT retains its existing block processing and is independent of the meter.
+	auto process = [&](const auto *samples, auto normalize) {
+		m_levelMeter.process(samples, frames, channels, audioFormat.sampleRate(), normalize);
+		if (m_fftEnabled) {
+			for (int frame = 0; frame < frames; ++frame) {
+				m_leftFFT.appendToBuffer(normalize(samples[frame * channels]));
+				if (channels > 1)
+					m_rightFFT.appendToBuffer(normalize(samples[frame * channels + 1]));
+			}
+		}
+	};
+	switch (audioFormat.sampleFormat()) {
+	case AudioFormat::Int16:
+		process(reinterpret_cast<const qint16 *>(data),
+				[](qint16 value) { return AudioFormat::pcm16ToReal(value); });
+		break;
+	case AudioFormat::Int32:
+		process(reinterpret_cast<const qint32 *>(data),
+				[](qint32 value) { return AudioFormat::pcm32ToReal(value); });
+		break;
+	case AudioFormat::Float:
+		process(reinterpret_cast<const float *>(data),
+				[](float value) { return qreal(value); });
+		break;
+	default:
+		DEBUGERROR("Sampletype in audiostream unknown or unsupported");
+		return;
+	}
 
 	if (m_fftEnabled) {
 		while (m_leftFFT.bufferFilled()) {
@@ -333,20 +336,20 @@ qint64 AudioIODevice::currentPlayPosMs() const
 {
 	return audio_format->durationForBytes(qint32(bytes_read) / 1000);
 
-//	if (bytes_read >= bytes_avail && bytes_avail != 0) {
-//		return 0;
-//	} else {
-//	}
+	//	if (bytes_read >= bytes_avail && bytes_avail != 0) {
+	//		return 0;
+	//	} else {
+	//	}
 }
 
 qint64 AudioIODevice::currentPlayPosUs() const
 {
 	return audio_format->durationForBytes(qint32(bytes_read));
 
-//	if (bytes_read >= bytes_avail && bytes_avail != 0) {
-//		return 0;
-//	} else {
-//	}
+	//	if (bytes_read >= bytes_avail && bytes_avail != 0) {
+	//		return 0;
+	//	} else {
+	//	}
 }
 
 bool AudioIODevice::seekPlayPosMs(qint64 posMs)
@@ -398,9 +401,59 @@ QAudioDeviceInfo AudioIODevice::getAudioDeviceInfo(const QString &devName, bool 
 void AudioIODevice::calcPanning(char *data, int size, const	AudioFormat &audioFormat)
 {
 	int channels = audioFormat.channelCount();
+	if (!data || size <= 0 || channels <= 0)
+		return;
 	qint64 frames = size / channels;
 
 	switch (audioFormat.sampleFormat()) {
+	case AudioFormat::Unknown:
+	case AudioFormat::Uint8:
+		break;
+	case AudioFormat::Int32:
+		{
+			frames /= sizeof(qint32);
+			for (int chan = 0; chan < qMin(channels, 2); ++chan) {
+				const double gain = chan == 0 ? m_panVolLeft : m_panVolRight;
+				if (gain == 1.0)
+					continue;
+				for (qint64 frame = 0; frame < frames; ++frame) {
+					char *sample = data + (frame * channels + chan) * sizeof(qint32);
+					qint32 value = audioFormat.byteOrder() == QAudioFormat::LittleEndian
+							? qFromLittleEndian<qint32>(sample) : qFromBigEndian<qint32>(sample);
+					const double scaled = qBound(double(std::numeric_limits<qint32>::min()),
+												 double(value) * gain, double(std::numeric_limits<qint32>::max()));
+					value = qint32(qRound64(scaled));
+					if (audioFormat.byteOrder() == QAudioFormat::LittleEndian)
+						qToLittleEndian(value, sample);
+					else
+						qToBigEndian(value, sample);
+				}
+			}
+			break;
+		}
+	case AudioFormat::Float:
+		{
+			frames /= sizeof(float);
+			for (int chan = 0; chan < qMin(channels, 2); ++chan) {
+				const double gain = chan == 0 ? m_panVolLeft : m_panVolRight;
+				if (gain == 1.0)
+					continue;
+				for (qint64 frame = 0; frame < frames; ++frame) {
+					char *sample = data + (frame * channels + chan) * sizeof(float);
+					quint32 bits = audioFormat.byteOrder() == QAudioFormat::LittleEndian
+							? qFromLittleEndian<quint32>(sample) : qFromBigEndian<quint32>(sample);
+					float value;
+					std::memcpy(&value, &bits, sizeof(value));
+					value = gain == 0.0 ? 0.0f : float(value * gain);
+					std::memcpy(&bits, &value, sizeof(bits));
+					if (audioFormat.byteOrder() == QAudioFormat::LittleEndian)
+						qToLittleEndian(bits, sample);
+					else
+						qToBigEndian(bits, sample);
+				}
+			}
+			break;
+		}
 	case AudioFormat::Int16:
 		{
 			qint16 *dat = reinterpret_cast<qint16*>(data);
@@ -511,7 +564,7 @@ void AudioIODevice::if_audio_duration_changed(qint64 duration)
 void AudioIODevice::if_error_occurred(QAudioDecoder::Error error)
 {
 	DEBUGERROR("An error occurred while decoding audio: %s (error: %d)"
-			  ,audio_decoder->errorString().toLocal8Bit().data(),error);
+			   ,audio_decoder->errorString().toLocal8Bit().data(),error);
 	LOGERROR(tr("Failed file was: %1").arg(audio_decoder->sourceFilename()));
 	audio_error = AUDIO::AUDIO_ERR_DECODER;
 }

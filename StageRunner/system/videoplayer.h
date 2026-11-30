@@ -36,6 +36,7 @@
 class PsVideoWidget;
 class FxClipItem;
 class VideoControl;
+class VideoClipAudio;
 class Executer;
 
 #define PIC_OVERLAY_COUNT 2
@@ -44,6 +45,7 @@ class VideoPlayer : public QMediaPlayer
 {
 	Q_OBJECT
 protected:
+	VideoClipAudio *m_clipAudio;
 	VideoControl *m_videoCtrl;
 	PsVideoWidget *m_videoWid;
 	int loopTarget;
@@ -75,6 +77,7 @@ public:
 	void stop();
 	bool stopAndWait();
 	void setVolume(int vol);
+	void setPanning(int pan);
 	void setMasterVolume(int vol);
 	void setPicClipOverlaysDisabled();
 	bool isPicClipOverlaysActive() const;

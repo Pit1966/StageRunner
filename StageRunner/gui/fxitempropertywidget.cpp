@@ -192,6 +192,7 @@ bool FxItemPropertyWidget::setFxItem(FxItem *fx)
 			cur_fxclip->panning = 0;
 		} else {
 			audioGroup->setVisible(true);
+			panEnableCheck->setEnabled(true);
 		}
 	}
 	else if (fx->fxType() == FX_AUDIO_PLAYLIST) {
