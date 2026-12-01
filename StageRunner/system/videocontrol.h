@@ -55,7 +55,6 @@ public:
 
 	void videoBlack(qint32 time_ms);
 	bool setVideoVolume(int slotnum, int vol);
-	void setVideoPanning(int slotnum, int pan);
 	bool setVideoMasterVolume(int vol);
 	bool fadeOutFxClipAudio(int slotnum, int targetVolume, int time_ms);
 	bool startFxClipItemInSlot(FxClipItem *fxc, int slotnum, Executer *exec = nullptr, qint64 atMs = -1);

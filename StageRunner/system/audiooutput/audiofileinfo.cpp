@@ -24,10 +24,6 @@ AudioFileInfo::~AudioFileInfo()
 
 bool AudioFileInfo::inspectFile()
 {
-	m_audioTrackStatus = UnknownAudioTracks;
-	m_durationMs = 0;
-	m_channels = 0;
-	m_sampleRate = 0;
 	if (!m_proc)
 		m_proc = new QProcess(this);
 
@@ -37,11 +33,8 @@ bool AudioFileInfo::inspectFile()
 	paras << "--output=JSON" << m_file;
 
 	m_proc->start(prog, paras);
-	if (!m_proc->waitForFinished(2000)) {
-		m_proc->kill();
-		m_proc->waitForFinished();
+	if (!m_proc->waitForFinished(2000))
 		return false;
-	}
 
 	if (m_proc->exitCode() != 0) {
 		qDebug() << "mediainfo fail exit" << m_proc->readAllStandardError();
@@ -55,27 +48,9 @@ bool AudioFileInfo::inspectFile()
 	if (media.isUndefined())
 		return false;
 	QJsonValue tracks = media.toObject().value("track");
-	if (!tracks.isArray())
+	if (tracks.isUndefined())
 		return false;
-	const QJsonArray trackList = tracks.toArray();
-	for (const auto &entry : trackList) {
-		// A recognized video track establishes that this is a media file;
-		// absent/unreadable metadata must not be mistaken for silent video.
-		if (entry.toObject().value("@type").toString() == "Video")
-			m_audioTrackStatus = NoAudioTrack;
-	}
-	for (const auto &entry : trackList) {
-		const auto audio = entry.toObject();
-		if (audio.value("@type").toString() == "Audio") {
-			m_audioTrackStatus = HasAudioTrack;
-			m_channels = audio.value("Channels").toString().toInt();
-			m_sampleRate = audio.value("SamplingRate").toString().toInt();
-			break;
-		}
-	}
-	if (trackList.size() < 2)
-		return false;
-	QJsonValue track = trackList.at(1);
+	QJsonValue track = tracks.toArray().at(1);
 	if (track.isUndefined())
 		return false;
 
@@ -92,19 +67,3 @@ int AudioFileInfo::getDurationMs()
 {
 	return m_durationMs;
 }
-
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-QAudioFormat AudioFileInfo::pcmDecodeFormat() const
-{
-    QAudioFormat format;
-    if (m_channels <= 0 || m_sampleRate <= 0)
-        return format;
-    format.setCodec("audio/pcm");
-    format.setChannelCount(m_channels);
-    format.setSampleRate(m_sampleRate);
-    format.setSampleSize(16);
-    format.setSampleType(QAudioFormat::SignedInt);
-    format.setByteOrder(QAudioFormat::LittleEndian);
-    return format;
-}
-#endif

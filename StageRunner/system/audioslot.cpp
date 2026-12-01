@@ -237,7 +237,7 @@ bool AudioSlot::startFxAudio(FxAudioItem *fxa, Executer *exec, qint64 startPosMs
 
 	// Set Audio Buffer Size
 	m_audioPlayer->setAudioBufferDurationMs(m_audioCtrlUnit->myApp.userSettings->pAudioBufferDurationMs);
-	LOGTEXT(tr("Requested audio buffer duration: %1 ms").arg(m_audioCtrlUnit->myApp.userSettings->pAudioBufferDurationMs));
+	LOGTEXT(tr("Requested audio buffer duration: %1 ms").arg(int(m_audioCtrlUnit->myApp.userSettings->pAudioBufferDurationMs)));
 	m_audioPlayer->setMeterDisplayOffsetMs(m_audioCtrlUnit->myApp.userSettings->pAudioMeterOffsetMs);
 	m_audioPlayer->activateSmallAudioBufferWorkaround(m_audioCtrlUnit->isSmallAudioBufFix());
 	if (m_audioCtrlUnit->isSmallAudioBufFix())
@@ -1016,10 +1016,6 @@ void AudioSlot::_setVolume(int vol)
 
 void AudioSlot::_setPanning(int pan)
 {
-	if (m_runStatus == VIDEO_RUNNING) {
-		AppCentral::ref().unitVideo->setVideoPanning(slotNumber, pan);
-		return;
-	}
 
 	m_audioPlayer->setPanning(pan, MAX_PAN);
 }

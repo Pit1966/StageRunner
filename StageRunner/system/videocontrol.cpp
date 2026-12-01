@@ -145,8 +145,8 @@ void VideoControl::videoBlack(qint32 time_ms)
 	VideoPlayer *vp = myApp.unitAudio->videoPlayer();
 	Q_ASSERT(vp);
 
-	qWarning() << "videoBlack time:" << time_ms;
-	qDebug() << "videoBlack PicOverlayActive" << vp->isPicClipOverlaysActive();
+	// qWarning() << "videoBlack time:" << time_ms;
+	// qDebug() << "videoBlack PicOverlayActive" << vp->isPicClipOverlaysActive();
 
 	if (vp->currentFxClipItem()) {
 		QString fadestr;
@@ -214,13 +214,6 @@ bool VideoControl::setVideoVolume(int slotnum, int vol)
 	}
 
 	return false;
-}
-
-void VideoControl::setVideoPanning(int slotnum, int pan)
-{
-	VideoPlayer *vp = myApp.unitAudio->videoPlayer();
-	if (vp && vp->slotNumber() == slotnum)
-		QMetaObject::invokeMethod(vp->mediaPlayer(), [vp, pan] { vp->setPanning(pan); });
 }
 
 bool VideoControl::setVideoMasterVolume(int vol)

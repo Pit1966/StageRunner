@@ -492,6 +492,3 @@ DISTFILES += \
 HEADERS += ../system/audiooutput/audiolevelmeter.h
 
 HEADERS += ../system/audiooutput/audiobuffersettings.h
-
-HEADERS += ../system/videoclipaudio.h
-SOURCES += ../system/videoclipaudio.cpp

@@ -25,8 +25,6 @@ public:
      */
     AUDIO::AudioOutputType outputType() const override { return AUDIO::OUT_MULTICHANNEL; }
     bool setSourceFilename(const QString &path, const QString &fxName) override;
-    /** Request PCM conversion while preserving the source channel count and sample rate. */
-    bool setSourceFilename(const QString &path, const QString &fxName, const QAudioFormat &decodeFormat);
     void start(int loops) override;
     void stop() override;
     void pause(bool paused) override;

@@ -52,6 +52,7 @@ public:
 	pbool pNoInterfaceDmxFeedback;
 	qint32 mapAudioToDmxUniv[MAX_AUDIO_SLOTS];
 	qint32 mapAudioToDmxChan[MAX_AUDIO_SLOTS];
+	pstring pVideoAudioDevice;
 	pstring pSlotAudioDevice[MAX_AUDIO_SLOTS];
 	pstring pSlotAltAudioDevice[MAX_AUDIO_SLOTS];
 	pint32 pAudioPlayListChannel;

@@ -13,8 +13,6 @@
 #include <QStandardPaths>
 #include <QtEndian>
 #include <limits>
-#include <cmath>
-#include "../../system/audiooutput/audiofileinfo.h"
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 #include "../../system/audiooutput/multichannelaudiodevice6.h"
 #else
@@ -240,123 +238,15 @@ private slots:
         file.resize(0); file.seek(0); file.write(data); file.flush();
         QVERIFY(MultiChannelAudioDevice::validateSourceLayout(file.fileName(),&error));
     }
-    void silentVideoMetadata()
-    {
-        const auto ffmpeg = QStandardPaths::findExecutable("ffmpeg");
-        if (ffmpeg.isEmpty() || QStandardPaths::findExecutable("mediainfo").isEmpty())
-            QSKIP("ffmpeg and mediainfo are needed for the silent-video regression test");
-        QTemporaryDir dir;
-        QVERIFY(dir.isValid());
-        const QString path = dir.filePath("silent.mp4");
-        QProcess process;
-        process.start(ffmpeg, {"-v", "error", "-f", "lavfi", "-i",
-            "color=size=64x64:rate=25:duration=1", "-an", "-c:v", "mpeg4", path});
-        QVERIFY(process.waitForFinished(10000));
-        QCOMPARE(process.exitCode(), 0);
-        AudioFileInfo info(path);
-        QCOMPARE(info.audioTrackStatus(), AudioFileInfo::UnknownAudioTracks);
-        QVERIFY(info.inspectFile());
-        QCOMPARE(info.audioTrackStatus(), AudioFileInfo::NoAudioTrack);
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-        QVERIFY(!info.pcmDecodeFormat().isValid());
-#endif
-        // Reusing an inspector after a failed read must not retain "no audio".
-        QVERIFY(QFile::remove(path));
-        QVERIFY(!info.inspectFile());
-        QCOMPARE(info.audioTrackStatus(), AudioFileInfo::UnknownAudioTracks);
-    }
-    void aacVideo_data()
-    {
-        QTest::addColumn<int>("channels");
-        QTest::newRow("quad-aac-mov") << 4;
-        QTest::newRow("5.1-aac-mov") << 6;
-    }
-    void aacVideo()
-    {
-        QFETCH(int, channels);
-        const auto ffmpeg = QStandardPaths::findExecutable("ffmpeg");
-        if (ffmpeg.isEmpty() || QStandardPaths::findExecutable("mediainfo").isEmpty())
-            QSKIP("ffmpeg and mediainfo are needed for the AAC regression test");
-        QTemporaryDir dir;
-        QVERIFY(dir.isValid());
-        QByteArray input;
-        constexpr double pi = 3.14159265358979323846;
-        for (int frame = 0; frame < 48000; ++frame) {
-            for (int channel = 0; channel < channels; ++channel)
-                input += pcm({qint16(10000 * std::sin(2 * pi * (300 + channel * 200) * frame / 48000))});
-        }
-        QFile wav(dir.filePath("source.wav"));
-        QVERIFY(wav.open(QIODevice::WriteOnly));
-        wav.write(wave(input, channels));
-        wav.close();
-        const QString path = dir.filePath("aac.mov");
-        QProcess process;
-        process.start(ffmpeg, {"-v", "error", "-i", wav.fileName(), "-f", "lavfi", "-i",
-            "color=size=64x64:rate=25:duration=1", "-map", "1:v", "-map", "0:a",
-            "-c:v", "mpeg4", "-c:a", "aac", "-b:a", "384k", path});
-        QVERIFY(process.waitForFinished(10000));
-        QCOMPARE(process.exitCode(), 0);
-        AudioFileInfo info(path);
-        QVERIFY(info.inspectFile());
-        QCOMPARE(info.audioTrackStatus(), AudioFileInfo::HasAudioTrack);
-        QAudioDecoder decoder;
-        MultiChannelAudioDevice device;
-        QString error;
-        int decodedChannels = 0;
-        connect(&decoder, &QAudioDecoder::bufferReady, this, [&] {
-            const auto buffer = decoder.read();
-            decodedChannels = buffer.format().channelCount();
-            if (!device.appendBuffer(buffer, &error)) decoder.stop();
-        });
-        QSignalSpy finished(&decoder, &QAudioDecoder::finished);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        decoder.setSource(QUrl::fromLocalFile(path));
-#else
-        const auto requested = info.pcmDecodeFormat();
-        QVERIFY(requested.isValid());
-        QCOMPARE(requested.channelCount(), channels);
-        QCOMPARE(requested.sampleRate(), 48000);
-        decoder.setSourceFilename(path);
-        decoder.setAudioFormat(requested);
-#endif
-        decoder.start();
-        QVERIFY2(finished.wait(20000), qPrintable(decoder.errorString() + error));
-        QCOMPARE(decodedChannels, channels);
-        QVERIFY2(error.isEmpty(), qPrintable(error));
-        device.finishDecoding();
-        const auto output = device.readAll();
-        QVERIFY(output.size() >= 47000 * 8);
-        // AAC is lossy and may add padding. Check channel identity via each
-        // tone's spectral energy, independent of phase/delay and exact samples.
-        for (int out = 0; out < 4; ++out) {
-            const int source = channels == 6 && out >= 2 ? out + 2 : out;
-            double energy[6] = {};
-            const int frames = output.size() / 8;
-            for (int tone = 0; tone < channels; ++tone) {
-                double real = 0, imag = 0;
-                for (int frame = 0; frame < frames; ++frame) {
-                    const double sample = qFromLittleEndian<qint16>(output.constData() + frame * 8 + out * 2);
-                    const double angle = 2 * pi * (300 + tone * 200) * frame / 48000;
-                    real += sample * std::cos(angle);
-                    imag += sample * std::sin(angle);
-                }
-                energy[tone] = real * real + imag * imag;
-            }
-            QVERIFY(energy[source] > 1e12);
-            for (int tone = 0; tone < channels; ++tone)
-                if (tone != source) QVERIFY(energy[tone] < energy[source] * 0.01);
-        }
-    }
     void decoderPreservesChannels_data()
     {
-        QTest::addColumn<int>("channels"); QTest::addColumn<bool>("flac"); QTest::addColumn<bool>("video");
-        QTest::newRow("quad-wav")<<4<<false<<false; QTest::newRow("5.1-wav")<<6<<false<<false;
-        QTest::newRow("quad-flac")<<4<<true<<false; QTest::newRow("5.1-flac")<<6<<true<<false;
-        QTest::newRow("quad-video")<<4<<true<<true; QTest::newRow("5.1-video")<<6<<true<<true;
+        QTest::addColumn<int>("channels"); QTest::addColumn<bool>("flac");
+        QTest::newRow("quad-wav")<<4<<false; QTest::newRow("5.1-wav")<<6<<false;
+        QTest::newRow("quad-flac")<<4<<true; QTest::newRow("5.1-flac")<<6<<true;
     }
     void decoderPreservesChannels()
     {
-        QFETCH(int,channels); QFETCH(bool,flac); QFETCH(bool,video);
+        QFETCH(int,channels); QFETCH(bool,flac);
         QTemporaryFile file; QVERIFY(file.open());
         QByteArray input;
         const auto frame=channels==4 ? pcm({1000,2000,5000,6000}) : pcm({1000,2000,3000,4000,5000,6000});
@@ -367,14 +257,9 @@ private slots:
         if (flac) {
             const auto ffmpeg = QStandardPaths::findExecutable("ffmpeg");
             if (ffmpeg.isEmpty()) QSKIP("ffmpeg is needed to generate the FLAC integration fixture");
-            const auto flacPath = converted.filePath(video ? "fixture.mkv" : "fixture.flac");
+            const auto flacPath = converted.filePath("fixture.flac");
             QProcess process;
-            QStringList args = {"-v", "error", "-i", path};
-            if (video)
-                args << "-f" << "lavfi" << "-i" << "color=size=64x64:rate=25:duration=1"
-                     << "-map" << "1:v" << "-map" << "0:a" << "-c:v" << "ffv1";
-            args << "-c:a" << "flac" << flacPath;
-            process.start(ffmpeg, args);
+            process.start(ffmpeg, {"-v", "error", "-i", path, "-c:a", "flac", flacPath});
             QVERIFY(process.waitForFinished(10000)); QCOMPARE(process.exitCode(),0);
             path = flacPath;
         }
@@ -389,12 +274,7 @@ private slots:
 #else
         decoder.setSourceFilename(path);
 #endif
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-        AudioFileInfo info(path);
-        info.inspectFile();
-        decoder.setAudioFormat(info.pcmDecodeFormat());
-#endif
-        decoder.start();
+        decoder.setAudioFormat(QAudioFormat()); decoder.start();
         QVERIFY2(finished.wait(10000),qPrintable(decoder.errorString()+error));
         QCOMPARE(decodedChannels,channels); QVERIFY2(error.isEmpty(),qPrintable(error));
         device.finishDecoding(); QByteArray output=device.readAll(); QCOMPARE(output.size(),48000*8);

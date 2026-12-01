@@ -37,7 +37,6 @@ class qsynthKnob : public QDial
 	Q_OBJECT
 	Q_PROPERTY(int defaultValue READ getDefaultValue WRITE setDefaultValue)
 	Q_PROPERTY(DialMode dialMode READ getDialMode WRITE setDialMode)
-	Q_ENUMS(DialMode)
 
 public:
 
@@ -56,6 +55,11 @@ public:
 	enum DialMode { DefaultMode, AngularMode, LinearMode };
 
 	DialMode getDialMode() const { return m_dialMode; }
+#if QT_VERSION >= 0x050500
+	Q_ENUM(DialMode)
+#else
+	Q_ENUMS(DialMode)
+#endif
 
 public slots:
 

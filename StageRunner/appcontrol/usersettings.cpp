@@ -93,6 +93,7 @@ void UserSettings::init()
 	}
 	addExistingVar(pAudioPlayListChannel,"AudioPlayListChannel",0,3,3);
 	addExistingVar(pAudioOutputType,"AudioOutputType");
+	addExistingVar(pVideoAudioDevice,"VideoAudioDevice");
 	addExistingVar(pFFTAudioMask,"FFTAudioMask",0,15,7);
 	addExistingVar(pFxTemplatePath,"FxTemplatePath",templatePath);
 	addExistingVar(pVolumeDialMask,"ShowVolumeDialMask",0,15,8);

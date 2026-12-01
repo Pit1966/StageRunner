@@ -40,6 +40,10 @@
 #include <QtWidgets>
 #include "system/audiooutput/audiobuffersettings.h"
 #include <QSettings>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+#include <QMediaDevices>
+#include <QAudioDevice>
+#endif
 
 SetupWidget::SetupWidget(AppCentral *app_central, QWidget *parent)
 	: QDialog(parent)
@@ -225,6 +229,25 @@ void SetupWidget::copy_settings_to_gui()
 		}
 	}
 
+	// Video audio is independent of the audio slot devices and backend.
+	videoAudioDeviceCombo->clear();
+	videoAudioDeviceCombo->addItem(tr("System default"), QString());
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+	const QString videoDevice = set->pVideoAudioDevice;
+	for (const auto &device : QMediaDevices::audioOutputs())
+		videoAudioDeviceCombo->addItem(device.description(), QString::fromUtf8(device.id()));
+	int videoDeviceIndex = videoAudioDeviceCombo->findData(videoDevice);
+	if (videoDeviceIndex < 0) {
+		videoAudioDeviceCombo->addItem(tr("Unavailable device: %1").arg(videoDevice), videoDevice);
+		videoDeviceIndex = videoAudioDeviceCombo->count() - 1;
+		videoAudioDeviceCombo->setItemIcon(videoDeviceIndex, QIcon(":/gfx/icons/dialog-warning.png"));
+	}
+	videoAudioDeviceCombo->setCurrentIndex(videoDeviceIndex);
+#else
+	videoAudioDeviceCombo->setEnabled(false);
+	videoAudioDeviceHint->setText(tr("Video audio device selection is only available in Qt 6."));
+#endif
+
 	// Video Tab
 	videoXSizeEdit->setText(QString::number(set->pVideoOutXSize));
 	videoYSizeEdit->setText(QString::number(set->pVideoOutYSize));
@@ -305,6 +328,10 @@ void SetupWidget::copy_gui_to_settings()
 		}
 	}
 
+	// Preserve the Qt 6 setting when saving preferences from Qt 5.
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+	set->pVideoAudioDevice = videoAudioDeviceCombo->currentData().toString();
+#endif
 	// Video Tab
 	set->pVideoOutXSize = videoXSizeEdit->text().toInt();
 	set->pVideoOutYSize = videoYSizeEdit->text().toInt();

@@ -23,7 +23,6 @@
 
 #include "videoplayer6.h"
 #include "videocontrol.h"
-#include "videoclipaudio.h"
 #include "customwidget/psvideowidget6.h"
 #include "log.h"
 #include "fxclipitem.h"
@@ -34,13 +33,14 @@
 #include <QElapsedTimer>
 #include <QApplication>
 #include <QAudioOutput>
+#include <QAudioDevice>
+#include <QMediaDevices>
 #include <QVideoWidget>
 
 using namespace VIDEO;
 
 VideoPlayer::VideoPlayer(VideoControl *parent, PsVideoWidget *videoWid)
 	: QMediaPlayer()
-	, m_clipAudio(new VideoClipAudio(this))
 	, m_videoCtrl(parent)
 	, m_videoWid(videoWid)
 	, m_audioOut(new QAudioOutput())
@@ -254,13 +254,7 @@ void VideoPlayer::setVolume(int vol)
 	// qDebug() << "set volume" << vol << "master" << m_currentMasterVolume << "final" << level;
 
 	m_audioOut->setVolume(level);
-	m_clipAudio->setVolume(level);
 	m_currentVolume = vol;
-}
-
-void VideoPlayer::setPanning(int pan)
-{
-	m_clipAudio->setPanning(pan);
 }
 
 void VideoPlayer::setMasterVolume(int vol)
@@ -501,6 +495,26 @@ bool VideoPlayer::_playPicClip(FxClipItem *fxc, FxClipItem *old_fxc)
 	return true;
 }
 
+/** Select the global video audio device, independently of audio slots. */
+void VideoPlayer::configureAudioOutput()
+{
+	const QString preferred = AppCentral::ref().userSettings->pVideoAudioDevice;
+	QAudioDevice output = QMediaDevices::defaultAudioOutput();
+	if (!preferred.isEmpty()) {
+		bool found = false;
+		for (const auto &device : QMediaDevices::audioOutputs()) {
+			if (QString::fromUtf8(device.id()) == preferred) {
+				output = device;
+				found = true;
+				break;
+			}
+		}
+		if (!found)
+			LOGTEXT(tr("Video: audio device '%1' is unavailable; using the system default output.").arg(preferred));
+	}
+	m_audioOut->setDevice(output);
+}
+
 bool VideoPlayer::_playVideoClip(FxClipItem *fxc, FxClipItem *old_fxc, int slotNum)
 {
 	Q_UNUSED(old_fxc)
@@ -517,7 +531,7 @@ bool VideoPlayer::_playVideoClip(FxClipItem *fxc, FxClipItem *old_fxc, int slotN
 
 
 	// now set media file
-	m_clipAudio->prepare(fxc, slotNum);
+	configureAudioOutput();
 	this->setSource(QUrl::fromLocalFile(fxc->filePath()));
 	if (m_viewState >= VIEW_PIC_VISIBLE) {
 		if (m_videoWid->isPicClipVisible(0))

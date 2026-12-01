@@ -642,6 +642,18 @@ in case there are white edges in your output video  </string>
         </widget>
        </item>
        <item>
+        <widget class="QGroupBox" name="videoAudioGroup">
+         <property name="title"><string>Video audio output</string></property>
+         <layout class="QVBoxLayout" name="videoAudioLayout">
+          <item><widget class="QComboBox" name="videoAudioDeviceCombo"/></item>
+          <item><widget class="QLabel" name="videoAudioDeviceHint">
+           <property name="text"><string>Applies to all videos from the next playback.</string></property>
+           <property name="wordWrap"><bool>true</bool></property>
+          </widget></item>
+         </layout>
+        </widget>
+       </item>
+       <item>
         <spacer name="verticalSpacer_4">
          <property name="orientation">
           <enum>Qt::Vertical</enum>
