@@ -36,6 +36,7 @@
 #include <QAudioDevice>
 #include <QMediaDevices>
 #include <QVideoWidget>
+#include <QDebug>
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
 #include <QAudioBufferOutput>
 #include "audiooutput/videoaudiolevels.h"
@@ -60,6 +61,15 @@ VideoPlayer::VideoPlayer(VideoControl *parent, PsVideoWidget *videoWid)
 	, m_overlayFadeOutFirst(false)
 	, m_stopVideoAtEventEnd(false)
 {
+	connect(this, &QMediaPlayer::errorOccurred, this,
+		[this](QMediaPlayer::Error mediaError, const QString &message) {
+			qWarning() << "VideoPlayer error" << mediaError << message
+				<< "slot" << m_slotNumber << "source" << source()
+				<< "status" << mediaStatus() << "state" << playbackState()
+				<< "positionMs" << position() << "durationMs" << duration();
+		});
+	qInfo() << "VideoPlayer initialized: Qt" << qVersion()
+		<< "QT_MEDIA_BACKEND" << qgetenv("QT_MEDIA_BACKEND");
 	setVideoOutput(m_videoWid);
 	setAudioOutput(m_audioOut);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
@@ -554,12 +564,21 @@ void VideoPlayer::configureAudioOutput()
 		if (!found)
 			LOGTEXT(tr("Video: audio device '%1' is unavailable; using the system default output.").arg(preferred));
 	}
+	qInfo() << "VideoPlayer audio output: requested" << preferred
+		<< "previous" << m_audioOut->device().description()
+		<< "selected" << output.description() << "id" << output.id()
+		<< "null" << output.isNull() << "volume" << m_audioOut->volume()
+		<< "muted" << m_audioOut->isMuted();
 	m_audioOut->setDevice(output);
 }
 
 bool VideoPlayer::_playVideoClip(FxClipItem *fxc, FxClipItem *old_fxc, int slotNum)
 {
 	Q_UNUSED(old_fxc)
+	qInfo() << "VideoPlayer start requested: slot" << slotNum
+		<< "file" << fxc->filePath() << "previousSource" << source()
+		<< "status" << mediaStatus() << "state" << playbackState()
+		<< "error" << error() << errorString();
 
 	// handle audio track of video first
 	QMediaPlayer::Error astat = error();
@@ -568,8 +587,11 @@ bool VideoPlayer::_playVideoClip(FxClipItem *fxc, FxClipItem *old_fxc, int slotN
 	// set volume here in media player
 	setVolume(fxc->initialVolume);
 	// and propagate audio volume to AudioControl unit and audio level widgets
-	if (!m_videoCtrl->startFxClipItemInSlot(fxc, slotNum))
+	if (!m_videoCtrl->startFxClipItemInSlot(fxc, slotNum)) {
+		qWarning() << "VideoPlayer start rejected by audio control: slot" << slotNum
+			<< "file" << fxc->filePath();
 		return false;
+	}
 
 
 	// now set media file
@@ -600,6 +622,9 @@ bool VideoPlayer::_playVideoClip(FxClipItem *fxc, FxClipItem *old_fxc, int slotN
 	}
 	setViewState(VIEW_VIDEO_VISIBLE);
 	this->play();
+	qInfo() << "VideoPlayer play() returned: slot" << m_slotNumber
+		<< "source" << source() << "status" << mediaStatus()
+		<< "state" << playbackState() << "error" << error() << errorString();
 
 	return true;
 }
@@ -625,6 +650,11 @@ bool VideoPlayer::fadeInCurrentFxClipItem(int ms, int layer)
 
 void VideoPlayer::on_media_status_changed(QMediaPlayer::MediaStatus status)
 {
+	qInfo() << "VideoPlayer media status" << status << "slot" << m_slotNumber
+		<< "source" << source() << "state" << playbackState()
+		<< "positionMs" << position() << "durationMs" << duration()
+		<< "hasAudio" << hasAudio() << "hasVideo" << hasVideo()
+		<< "error" << error() << errorString();
 	switch (status) {
 	case QMediaPlayer::NoMedia:
 	case QMediaPlayer::LoadingMedia:
@@ -650,6 +680,10 @@ void VideoPlayer::on_media_status_changed(QMediaPlayer::MediaStatus status)
 
 void VideoPlayer::on_play_state_changed(PlaybackState state)
 {
+	qInfo() << "VideoPlayer playback state" << state << "previous" << currentState
+		<< "slot" << m_slotNumber << "source" << source()
+		<< "status" << mediaStatus() << "positionMs" << position()
+		<< "durationMs" << duration() << "error" << error() << errorString();
 	bool restart = false;
 	AudioStatus stat = AudioStatus::AUDIO_NO_STATE;
 
