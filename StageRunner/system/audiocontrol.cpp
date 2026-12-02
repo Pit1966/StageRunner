@@ -1504,6 +1504,12 @@ VideoPlayer * AudioControl::createVideoPlayer()
 	}
 
 	m_videoPlayer = new VideoPlayer(myApp.unitVideo, m_videoWid);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+	connect(m_videoPlayer->mediaPlayer(), SIGNAL(meterChannelCountChanged(int,int)),
+		this, SIGNAL(meterChannelCountChanged(int,int)));
+	connect(m_videoPlayer->mediaPlayer(), SIGNAL(vuLevelsChanged(int,qreal,qreal,qreal,qreal)),
+		this, SIGNAL(vuLevelsChanged(int,qreal,qreal,qreal,qreal)));
+#endif
 
 	return m_videoPlayer;
 }
@@ -1630,7 +1636,7 @@ void AudioControl::createVideoWidget()
 {
 	if (!m_videoWid) {
 		m_videoWid = new PsVideoWidget;
-		m_videoPlayer = new VideoPlayer(myApp.unitVideo, m_videoWid);
+		createVideoPlayer();
 		// m_videoPlayer->setVideoOutput(m_videoWid);
 	}
 }

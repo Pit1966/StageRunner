@@ -36,6 +36,10 @@
 #include <QAudioDevice>
 #include <QMediaDevices>
 #include <QVideoWidget>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+#include <QAudioBufferOutput>
+#include "audiooutput/videoaudiolevels.h"
+#endif
 
 using namespace VIDEO;
 
@@ -58,6 +62,30 @@ VideoPlayer::VideoPlayer(VideoControl *parent, PsVideoWidget *videoWid)
 {
 	setVideoOutput(m_videoWid);
 	setAudioOutput(m_audioOut);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+	auto *bufferOutput = new QAudioBufferOutput(this);
+	setAudioBufferOutput(bufferOutput);
+	connect(bufferOutput, &QAudioBufferOutput::audioBufferReceived, this,
+		[this](const QAudioBuffer &buffer) {
+			if (m_slotNumber < 0) return;
+			if (!buffer.isValid() || playbackState() != QMediaPlayer::PlayingState) {
+				resetAudioMeters();
+				return;
+			}
+			const auto levels = VideoAudioLevels::measure(buffer);
+			if (m_meterChannels != levels.channels) {
+				m_meterChannels = levels.channels;
+				emit meterChannelCountChanged(m_slotNumber, m_meterChannels);
+			}
+			const qreal gain = m_audioOut->isMuted() ? 0 : m_audioOut->volume();
+			emit vuLevelsChanged(m_slotNumber, levels.values[0] * gain, levels.values[1] * gain,
+				levels.values[2] * gain, levels.values[3] * gain);
+		});
+	connect(this, &QMediaPlayer::playbackStateChanged, this, [this](PlaybackState state) {
+		if (state != QMediaPlayer::PlayingState) resetAudioMeters();
+	});
+	connect(this, &QMediaPlayer::sourceChanged, this, [this] { resetAudioMeters(); });
+#endif
 	m_videoWid->setVideoPlayer(this);
 
 	connect(this,SIGNAL(mediaStatusChanged(QMediaPlayer::MediaStatus)),this,SLOT(on_media_status_changed(QMediaPlayer::MediaStatus)),Qt::DirectConnection);
@@ -80,6 +108,17 @@ VideoPlayer::VideoPlayer(VideoControl *parent, PsVideoWidget *videoWid)
 	}
 
 }
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+void VideoPlayer::resetAudioMeters()
+{
+	if (m_slotNumber >= 0) {
+		emit vuLevelsChanged(m_slotNumber, 0, 0, 0, 0);
+		emit meterChannelCountChanged(m_slotNumber, 2);
+	}
+	m_meterChannels = 0;
+}
+#endif
 
 VideoPlayer::~VideoPlayer()
 {
@@ -157,6 +196,9 @@ bool VideoPlayer::playFxClip(FxClipItem *fxc, int slotNum)
 {
 	loopTarget = fxc->loopTimes;
 	loopCnt = 1;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+	resetAudioMeters();
+#endif
 	m_slotNumber = slotNum;
 	qDebug() << "playFxClip" << fxc->name() << "viewState" << m_viewState << thread();
 

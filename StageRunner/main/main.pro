@@ -420,7 +420,8 @@ HEADERS += \
 ../gui/customwidget/psvideowidget6.h \
 ../system/audiooutput/audioiodevice6.h \
 ../system/audiooutput/iodeviceaudiobackend6.h \
-../system/videoplayer6.h
+../system/videoplayer6.h \
+../system/audiooutput/videoaudiolevels.h
 
 SOURCES += \
 ../gui/customwidget/psvideowidget6.cpp \

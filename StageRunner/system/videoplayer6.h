@@ -93,6 +93,10 @@ protected:
 	void fadeOutCurrent(int ms);
 
 private:
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+	int m_meterChannels = 0;
+	void resetAudioMeters();
+#endif
 	bool _playPicClip(FxClipItem *fxc, FxClipItem *old_fxc);
 	void configureAudioOutput();
 	bool _playVideoClip(FxClipItem *fxc, FxClipItem *old_fxc, int slotNum);
@@ -110,6 +114,10 @@ private slots:
 	void stopAllOverlayFades();
 
 signals:
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+	void meterChannelCountChanged(int slot, int channels);
+	void vuLevelsChanged(int slot, qreal fl, qreal fr, qreal sl, qreal sr);
+#endif
 	void statusChanged(QMediaPlayer::MediaStatus status);
 	void clipCtrlMsgEmitted(AUDIO::AudioCtrlMsg msg);
 	void clipProgressChanged(FxClipItem *fxclip, int perMille);
