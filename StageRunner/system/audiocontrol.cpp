@@ -44,6 +44,7 @@
 #include "system/audiooutput/audioplayer.h"
 
 #include <QStringList>
+#include <QSet>
 #include <QDebug>
 #include <QUrl>
 #include <QThread>
@@ -51,6 +52,7 @@
 #include <QMediaPlayer>
 
 #ifdef IS_QT5
+#	include <QAudioOutput>
 #	include "system/videoplayer.h"
 #	include "customwidget/psvideowidget.h"
 #	include "system/audiooutput/audioiodevice.h"
@@ -58,6 +60,7 @@
 
 #ifdef IS_QT6
 #	include <QMediaDevices>
+#	include <QAudioSink>
 #	include "system/videoplayer6.h"
 #	include "customwidget/psvideowidget6.h"
 #	include "system/audiooutput/audioiodevice6.h"
@@ -1546,6 +1549,7 @@ void AudioControl::createMediaPlayInstances()
 
 	// This is for audio use
 	bool errmsg = false;
+	QSet<QString> bufferInfoDevices;
 	for (int t=0; t<m_usedSlots; t++) {
 		QString audioDevName = set->pSlotAudioDevice[t];
 		QString alternativeAudioDevName = set->pSlotAltAudioDevice[t];
@@ -1589,6 +1593,57 @@ void AudioControl::createMediaPlayInstances()
 					myApp.setModuleError(AppCentral::E_AUDIO_DEVICE_NOT_FOUND);
 				}
 				Q_UNUSED(dev)
+			}
+		}
+
+		// Query an untouched output object: never apply this informational value
+		// to the actual players or start a stream just to measure a buffer.
+		if (outputType == OUT_DEVICE || outputType == OUT_MULTICHANNEL) {
+#ifdef IS_QT6
+			bool found = false;
+			QAudioDevice device = AudioIODevice::getAudioDevice(audioDevName, &found);
+			if (!found) device = QMediaDevices::defaultAudioOutput();
+			const QString deviceKey = QString::fromLatin1(device.id().toHex());
+			const QString deviceLabel = device.description();
+#else
+			bool found = false;
+			QAudioDeviceInfo device = AudioIODevice::getAudioDeviceInfo(audioDevName, &found);
+			if (!found) device = QAudioDeviceInfo::defaultOutputDevice();
+			const QString deviceKey = device.realm() + QLatin1Char('/') + device.deviceName();
+			const QString deviceLabel = device.deviceName();
+#endif
+			if (!device.isNull() && !bufferInfoDevices.contains(deviceKey)) {
+				bufferInfoDevices.insert(deviceKey);
+				QAudioFormat format = AudioFormat::defaultFormat();
+				if (outputType == OUT_MULTICHANNEL) {
+					format.setChannelCount(4);
+#ifdef IS_QT6
+					format.setChannelConfig(QAudioFormat::channelConfig(QAudioFormat::FrontLeft,
+						QAudioFormat::FrontRight, QAudioFormat::BackLeft, QAudioFormat::BackRight));
+#endif
+				}
+				const QString formatLabel = tr("%1 Hz, %2 channels, Int16%3")
+					.arg(format.sampleRate()).arg(format.channelCount())
+					.arg(outputType == OUT_MULTICHANNEL ? tr(" (reference format; source rate may differ)") : QString());
+				LOGTEXT(tr("Audio buffer info: %1").arg(deviceLabel.toHtmlEscaped()));
+				if (device.isFormatSupported(format)) {
+#ifdef IS_QT6
+					QAudioSink probe(device, format);
+#else
+					QAudioOutput probe(device, format);
+#endif
+					const qint64 bytes = probe.bufferSize();
+					if (bytes > 0) {
+						const double milliseconds = 1000.0 * bytes / (format.sampleRate() * format.bytesPerFrame());
+						LOGTEXT(tr("Qt default %1 bytes (%2 ms), %3. Informational only; configured buffer unchanged.")
+							.arg(bytes).arg(milliseconds, 0, 'f', 1).arg(formatLabel));
+					} else {
+						LOGTEXT(tr("Qt default unavailable before playback, %1. Configured buffer unchanged.")
+							.arg(formatLabel));
+					}
+				} else {
+					LOGTEXT(tr("Cannot query Qt default for unsupported format %1.").arg(formatLabel));
+				}
 			}
 		}
 

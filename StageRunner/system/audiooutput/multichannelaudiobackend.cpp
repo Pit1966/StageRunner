@@ -177,6 +177,15 @@ void MultiChannelAudioBackend::tryStart()
         return;
     if (m_output->state() == QAudio::StoppedState) {
         applyOutputBufferSize();
+        // The first decoder block may be much smaller than the output's initial
+        // read. Avoid interleaving that block with synthetic underrun silence.
+        const qint64 requested = m_bufferDurationMs > 0
+            ? AudioBufferSettings::bytesForDuration(m_bufferDurationMs, m_output->format())
+            : m_bufferSize;
+        const qint64 minimum = qMax(qint64(m_output->format().bytesForDuration(40000)),
+                                   qMax(requested, qint64(m_output->bufferSize())));
+        if (!m_device->readyForPlayback(minimum))
+            return;
         m_output->start(m_device);
         if (m_output->error() != QAudio::NoError)
             fail(tr("Could not start four-channel audio output (error %1).").arg(m_output->error()), AUDIO_ERR_PROBE);

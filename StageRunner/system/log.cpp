@@ -100,6 +100,7 @@ void srMessageHandler(QtMsgType type, const QMessageLogContext &context, const Q
 		break;
 #endif
 	case QtWarningMsg:
+		fprintf(stderr, "Warning(QT): %s (%s:%u, %s)\n", localMsg.constData(), context.file, context.line, context.function);
 		LOGERROR(QString("Warning(Qt): %1  %2").arg(msg, srcContext));
 		break;
 	case QtCriticalMsg:

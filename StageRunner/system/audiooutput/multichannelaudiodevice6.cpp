@@ -215,6 +215,17 @@ QAudioFormat MultiChannelAudioDevice::audioFormat() const
 }
 
 /**
+ * @brief Wait for real decoded PCM before starting the output.
+ * @note Finished decoding permits short files and short tails after seeking.
+ * Synthetic underrun silence from bytesAvailable() must not satisfy this check.
+ */
+bool MultiChannelAudioDevice::readyForPlayback(qint64 minimumBytes) const
+{
+    QMutexLocker lock(&m_mutex);
+    return m_finished || qint64(m_pcm.size()) - m_position >= qMax(qint64(FrameBytes), minimumBytes);
+}
+
+/**
  * @brief Report readable data, including pending loops or temporary silence.
  * @return Available byte count for the next read.
  */

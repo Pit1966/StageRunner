@@ -26,6 +26,7 @@ public:
     bool isSequential() const override { return true; }
     qint64 bytesAvailable() const override;
     bool atEnd() const override;
+    bool readyForPlayback(qint64 minimumBytes) const;
     void resetAudio();
     static bool validateSourceLayout(const QString &path, QString *error);
     bool appendBuffer(const QAudioBuffer &buffer, QString *error);

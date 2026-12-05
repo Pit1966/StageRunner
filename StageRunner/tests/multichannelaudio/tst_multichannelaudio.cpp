@@ -62,6 +62,48 @@ class TestMultiChannelAudio : public QObject
 {
     Q_OBJECT
 private slots:
+    void startupPrebuffer_data()
+    {
+        QTest::addColumn<int>("milliseconds");
+        QTest::newRow("40ms") << 40;
+        QTest::newRow("100ms") << 100;
+        QTest::newRow("400ms") << 400;
+    }
+    void startupPrebuffer()
+    {
+        QFETCH(int, milliseconds);
+        MultiChannelAudioDevice device;
+        QString error;
+        const QAudioFormat f = format(4);
+        const int target = int(f.bytesForDuration(milliseconds * 1000));
+        const QByteArray block(int(f.bytesForDuration(10000)), '\x12');
+        QVERIFY(!device.readyForPlayback(target));
+        for (int elapsed = 10; elapsed <= milliseconds; elapsed += 10) {
+            QVERIFY2(device.appendBuffer(QAudioBuffer(block, f), &error), qPrintable(error));
+            QCOMPARE(device.readyForPlayback(target), elapsed == milliseconds);
+        }
+        // The complete initial output request must contain music, not inserted silence.
+        QCOMPARE(device.read(target), QByteArray(target, '\x12'));
+        QVERIFY(!device.readyForPlayback(target));
+    }
+    void shortPrebufferAndSeek()
+    {
+        MultiChannelAudioDevice device;
+        QString error;
+        const QAudioFormat f = format(4);
+        const int target = int(f.bytesForDuration(400000));
+        const QByteArray block(int(f.bytesForDuration(20000)), '\x12');
+        QVERIFY(device.appendBuffer(QAudioBuffer(block, f), &error));
+        QVERIFY(!device.readyForPlayback(target));
+        device.finishDecoding();
+        QVERIFY(device.readyForPlayback(target));
+        QCOMPARE(device.read(target), block);
+        QVERIFY(device.seekMs(10));
+        QVERIFY(device.readyForPlayback(target));
+        QCOMPARE(device.read(target), block.mid(block.size() / 2));
+        device.resetAudio();
+        QVERIFY(!device.readyForPlayback(target));
+    }
     void routing_data()
     {
         QTest::addColumn<int>("channels"); QTest::addColumn<QByteArray>("input"); QTest::addColumn<QByteArray>("expected");
