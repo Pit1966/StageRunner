@@ -60,6 +60,7 @@
 #include "qtstatictools.h"
 
 #include <QApplication>
+#include <QThread>
 
 
 AudioSlot::AudioSlot(AudioControl *parent, int pSlotNumber, AudioOutputType audioEngineType, const QString &devName)
@@ -828,8 +829,26 @@ void AudioSlot::setAudioDurationMs(qint64 ms)
 	m_currentFx->audioDuration = ms;
 }
 
+/**
+ * @brief AudioSlot::seekPosMs
+ * @param ms
+ * @return
+ *
+ * @attention this function should be called from the thread, the audioplayer runs in. Otherwise the QTimer
+ * operations will fail. Here is a redirect that calls the same function in other thread, if it does not match the current one
+ */
 bool AudioSlot::seekPosMs(qint64 ms)
 {
+	if (QThread::currentThread() != thread()) {
+		// Keep the backend, current-effect state and logging timer in their
+		// owning thread. Blocking delivery preserves the actual seek result.
+		if (!thread() || !thread()->isRunning())
+			return false;
+		bool result = false;
+		const bool invoked = QMetaObject::invokeMethod(this, "seekPosMs", Qt::BlockingQueuedConnection,
+				Q_RETURN_ARG(bool, result), Q_ARG(qint64, ms));
+		return invoked && result;
+	}
 	bool seek = false;
 	if (m_currentFx && m_runStatus == AUDIO_RUNNING) {
 		seek = m_audioPlayer->seekPlayPosMs(ms);
@@ -840,8 +859,24 @@ bool AudioSlot::seekPosMs(qint64 ms)
 	return seek;
 }
 
+/**
+ * @brief AudioSlot::seekPosPerMille
+ * @param perMille
+ * @return
+ *
+ * @attention this function should be called from the thread, the audioplayer runs in. Otherwise the QTimer
+ * operations will fail. Here is a redirect that calls the same function in other thread, if it does not match the current one
+ */
 bool AudioSlot::seekPosPerMille(int perMille)
 {
+	if (QThread::currentThread() != thread()) {
+		if (!thread() || !thread()->isRunning())
+			return false;
+		bool result = false;
+		const bool invoked = QMetaObject::invokeMethod(this, "seekPosPerMille", Qt::BlockingQueuedConnection,
+				Q_RETURN_ARG(bool, result), Q_ARG(int, perMille));
+		return invoked && result;
+	}
 	bool seek = false;
 	if (m_currentFx && m_runStatus == AUDIO_RUNNING) {
 		qint64 seekpos = m_currentFx->audioDuration * perMille / 1000;

@@ -19,6 +19,8 @@
 #include "../../system/audiooutput/multichannelaudiodevice.h"
 #endif
 
+Q_DECLARE_METATYPE(FrqSpectrum *)
+
 namespace {
 QAudioFormat format(int channels, int bits = 16, bool floatingPoint = false)
 {
@@ -62,6 +64,151 @@ class TestMultiChannelAudio : public QObject
 {
     Q_OBJECT
 private slots:
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    void transportResetPreservesSeekPosition()
+    {
+        MultiChannelAudioDevice device;
+        QString error;
+        const QByteArray first = pcm({1, 2, 3, 4}).repeated(48);
+        const QByteArray second = pcm({5, 6, 7, 8}).repeated(48);
+        QVERIFY(device.appendBuffer(QAudioBuffer(first + second, format(4)), &error));
+        device.finishDecoding();
+        QVERIFY(device.seekMs(1));
+        // PulseAudio calls reset() when closing the sink. It must neither call
+        // QIODevice::seek() on this sequential stream nor rewind the file.
+        QVERIFY(device.reset());
+        QCOMPARE(device.positionUs(), qint64(1000));
+        QCOMPARE(device.read(8), second.left(8));
+        QVERIFY(device.seekMs(0));
+        QCOMPARE(device.read(8), first.left(8));
+        QVERIFY(device.seekMs(1));
+        QCOMPARE(device.read(8), second.left(8));
+    }
+#endif
+    void onOutputFormatReady(const QAudioFormat &output, int channels)
+    {
+        auto *device = qobject_cast<MultiChannelAudioDevice *>(sender());
+        QVERIFY(device);
+        QCOMPARE(device->bytesAvailable(), qint64(0));
+        QCOMPARE(device->audioFormat(), output);
+        QCOMPARE(output.channelCount(), 4);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        QCOMPARE(output.sampleFormat(), QAudioFormat::Int16);
+#else
+        QCOMPARE(output.sampleType(), QAudioFormat::SignedInt);
+        QCOMPARE(output.sampleSize(), 16);
+        QCOMPARE(output.byteOrder(), QAudioFormat::LittleEndian);
+#endif
+        QVERIFY(channels == 4 || channels == 6);
+    }
+    void stopOnOutputFormatReady(const QAudioFormat &, int)
+    {
+        qobject_cast<MultiChannelAudioDevice *>(sender())->stop();
+    }
+    void decoderCancelledBeforeAppend()
+    {
+        QTemporaryFile file;
+        QVERIFY(file.open());
+        file.write(wave(pcm({1, 2, 3, 4}).repeated(4800), 4));
+        file.flush();
+        MultiChannelAudioDevice device;
+        QSignalSpy formatReady(&device, &MultiChannelAudioDevice::outputFormatReady);
+        QSignalSpy ready(&device, &QIODevice::readyRead);
+        connect(&device, &MultiChannelAudioDevice::outputFormatReady,
+                this, &TestMultiChannelAudio::stopOnOutputFormatReady);
+        QVERIFY(device.setSourceFilename(file.fileName()));
+        device.start();
+        QTRY_COMPARE_WITH_TIMEOUT(formatReady.count(), 1, 5000);
+        QCOMPARE(ready.count(), 0);
+        QCOMPARE(device.bytesAvailable(), qint64(0));
+        QVERIFY(device.isDecodingFinished());
+    }
+    void decoderFailureAndReload()
+    {
+        QTemporaryDir directory;
+        MultiChannelAudioDevice device;
+        QSignalSpy errors(&device, &MultiChannelAudioDevice::audioErrorOccurred);
+        QVERIFY(!device.setSourceFilename(directory.filePath("missing.wav")));
+        QCOMPARE(errors.count(), 1);
+        QCOMPARE(device.audioError(), AUDIO::AUDIO_ERR_DECODER);
+        QVERIFY(!device.hasSource());
+        QTemporaryFile file;
+        QVERIFY(file.open());
+        file.write("not an audio file");
+        file.flush();
+        QVERIFY(device.setSourceFilename(file.fileName()));
+        device.start();
+        QTRY_COMPARE_WITH_TIMEOUT(errors.count(), 2, 5000);
+        QVERIFY(!device.lastErrorText().isEmpty());
+        file.resize(0);
+        file.seek(0);
+        const QByteArray input = pcm({1, 2, 3, 4}).repeated(48);
+        file.write(wave(input, 4));
+        file.flush();
+        QSignalSpy finished(&device, &MultiChannelAudioDevice::decodingFinished);
+        for (int pass = 0; pass < 2; ++pass) {
+            QVERIFY(device.setSourceFilename(file.fileName()));
+            QCOMPARE(device.audioError(), AUDIO::AUDIO_ERR_NONE);
+            QVERIFY(device.lastErrorText().isEmpty());
+            device.start();
+            QTRY_COMPARE_WITH_TIMEOUT(finished.count(), pass + 1, 5000);
+            QCOMPARE(device.readAll(), input);
+            QVERIFY(device.atEnd());
+            device.stop();
+        }
+        // Restart the prepared source without duplicating already-decoded PCM.
+        device.start();
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 3, 5000);
+        QCOMPARE(device.readAll(), input);
+        QCOMPARE(errors.count(), 2);
+    }
+    void fourChannelMetersAndFft()
+    {
+        qRegisterMetaType<FrqSpectrum *>("FrqSpectrum*");
+        MultiChannelAudioDevice device;
+        QString error;
+        const QByteArray input = pcm({16384, -8192, 4096, -2048}).repeated(1920);
+        QVERIFY(device.appendBuffer(QAudioBuffer(input, format(4)), &error));
+        device.finishDecoding();
+        device.setFFTEnabled(true);
+        QSignalSpy spectra(&device, &MultiChannelAudioDevice::frqSpectrumChanged);
+        QCOMPARE(device.readAll(), input);
+        QCOMPARE(device.deliveredBytes(), qint64(input.size()));
+        qreal fl = 0, fr = 0, sl = 0, sr = 0;
+        device.takeVuLevels(1920, fl, fr, sl, sr);
+        QCOMPARE(fl, 0.5);
+        QCOMPARE(fr, 0.25);
+        QCOMPARE(sl, 0.125);
+        QCOMPARE(sr, 0.0625);
+        QTRY_COMPARE(spectra.count(), 2);
+        QVERIFY(device.seekMs(0));
+        device.takeVuLevels(1920, fl, fr, sl, sr);
+        QCOMPARE(fl, 0.0);
+        QCOMPARE(sr, 0.0);
+        device.readAll();
+        device.stop(); // Invalidate queued FFT data before it can reach the display.
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
+        QCOMPARE(spectra.count(), 2);
+        device.resetAudio();
+        QCOMPARE(device.deliveredBytes(), qint64(0));
+    }
+    void configuredOutputBeforeFirstBuffer()
+    {
+        MultiChannelAudioDevice device;
+        QString error;
+        const QAudioFormat source = format(2);
+        const QAudioFormat output = MultiChannelAudioDevice::outputFormatForSource(source);
+        device.setAudioFormat(output);
+        QVERIFY(device.seekMs(1));
+        QByteArray data(48 * source.bytesPerFrame(), '\0');
+        data += pcm({1234, -1234});
+        QVERIFY2(device.appendBuffer(QAudioBuffer(data, source), &error), qPrintable(error));
+        QCOMPARE(device.audioFormat(), output);
+        QCOMPARE(device.positionUs(), qint64(1000));
+        QCOMPARE(device.read(8), pcm({1234, -1234, 0, 0}));
+        // A preconfigured output must not bypass source format tracking.
+        QVERIFY(!device.appendBuffer(QAudioBuffer(pcm({1, 2, 3, 4}), format(4)), &error));
+    }
     void startupPrebuffer_data()
     {
         QTest::addColumn<int>("milliseconds");
@@ -305,20 +452,21 @@ private slots:
             QVERIFY(process.waitForFinished(10000)); QCOMPARE(process.exitCode(),0);
             path = flacPath;
         }
-        QAudioDecoder decoder; MultiChannelAudioDevice device; QString error; int decodedChannels=0;
-        connect(&decoder,&QAudioDecoder::bufferReady,this,[&] {
-            auto buffer=decoder.read(); decodedChannels=buffer.format().channelCount();
-            if (!device.appendBuffer(buffer,&error)) decoder.stop();
-        });
-        QSignalSpy finished(&decoder,&QAudioDecoder::finished);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        decoder.setSource(QUrl::fromLocalFile(path));
-#else
-        decoder.setSourceFilename(path);
-#endif
-        decoder.setAudioFormat(QAudioFormat()); decoder.start();
-        QVERIFY2(finished.wait(10000),qPrintable(decoder.errorString()+error));
-        QCOMPARE(decodedChannels,channels); QVERIFY2(error.isEmpty(),qPrintable(error));
+        MultiChannelAudioDevice device;
+        connect(&device, &MultiChannelAudioDevice::outputFormatReady,
+                this, &TestMultiChannelAudio::onOutputFormatReady);
+        QSignalSpy formatReady(&device, &MultiChannelAudioDevice::outputFormatReady);
+        QSignalSpy finished(&device, &MultiChannelAudioDevice::decodingFinished);
+        QSignalSpy duration(&device, &MultiChannelAudioDevice::audioDurationDetected);
+        QVERIFY(device.setSourceFilename(path));
+        device.start();
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 10000);
+        QCOMPARE(device.audioError(), AUDIO::AUDIO_ERR_NONE);
+        QCOMPARE(formatReady.count(), 1);
+        QCOMPARE(formatReady.first().at(1).toInt(), channels);
+        QVERIFY(!duration.isEmpty());
+        QVERIFY(device.isDecodingFinished());
+
         device.finishDecoding(); QByteArray output=device.readAll(); QCOMPARE(output.size(),48000*8);
         QCOMPARE(output.left(8),pcm({1000,2000,5000,6000}));
         QCOMPARE(output.right(8),pcm({1000,2000,5000,6000}));

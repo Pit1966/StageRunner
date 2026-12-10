@@ -10,6 +10,8 @@
 
 namespace {
 constexpr int FrameBytes = 4 * sizeof(qint16);
+qreal normalizedSample(qint16 value) { return qreal(value) / 32768.0; }
+qreal normalizedLittleEndianSample(qint16 value) { return normalizedSample(qFromLittleEndian(value)); }
 
 /**
  * @brief Convert one supported PCM sample to signed 16-bit audio.
@@ -50,9 +52,127 @@ qint16 sample16(const uchar *data, const QAudioFormat &format)
  * @brief Open an unbuffered, read-only device for four-channel PCM output.
  * @param parent Parent QObject.
  */
-MultiChannelAudioDevice::MultiChannelAudioDevice(QObject *parent) : QIODevice(parent)
+MultiChannelAudioDevice::MultiChannelAudioDevice(QObject *parent) : QIODevice(parent), m_decoder(new QAudioDecoder(this))
 {
+    connect(m_decoder, &QAudioDecoder::bufferReady, this, &MultiChannelAudioDevice::onDecoderBufferReady);
+    connect(m_decoder, &QAudioDecoder::finished, this, &MultiChannelAudioDevice::onDecoderFinished);
+    connect(m_decoder, QOverload<QAudioDecoder::Error>::of(&QAudioDecoder::error),
+            this, &MultiChannelAudioDevice::onDecoderError);
+    connect(m_decoder, &QAudioDecoder::durationChanged, this, &MultiChannelAudioDevice::onDecoderDurationChanged);
+    connect(this, &MultiChannelAudioDevice::samplesRead, this, &MultiChannelAudioDevice::onSamplesRead, Qt::QueuedConnection);
     open(QIODevice::ReadOnly | QIODevice::Unbuffered);
+}
+
+MultiChannelAudioDevice::~MultiChannelAudioDevice()
+{
+    m_decoder->disconnect(this);
+    stop();
+}
+
+/** @brief Prepare a new source; start() starts asynchronous decoding. */
+bool MultiChannelAudioDevice::setSourceFilename(const QString &path)
+{
+    stop();
+    resetAudio();
+    m_audioError = AUDIO::AUDIO_ERR_NONE;
+    m_lastErrorText.clear();
+    m_decoder->setSourceFilename(QString());
+    QString error;
+    if (!validateSourceLayout(path, &error)) {
+        fail(error);
+        return false;
+    }
+    m_decoder->setSourceFilename(path);
+    // Keep source channels intact so center/LFE can be discarded explicitly.
+    m_decoder->setAudioFormat(QAudioFormat());
+    return true;
+}
+
+void MultiChannelAudioDevice::start(int loops)
+{
+    if (!hasSource() || m_audioError != AUDIO::AUDIO_ERR_NONE)
+        return;
+    stop();
+    resetAudio();
+    setLoopCount(loops);
+    m_stopping = false;
+    m_decoder->start();
+}
+
+void MultiChannelAudioDevice::stop()
+{
+    m_stopping = true;
+    m_decoder->stop();
+    finishDecoding();
+    {
+        QMutexLocker lock(&m_mutex);
+        ++m_generation;
+    }
+    resetVuLevel();
+    m_leftFFT.clearBuffer();
+    m_rightFFT.clearBuffer();
+}
+
+bool MultiChannelAudioDevice::hasSource() const { return !m_decoder->sourceFilename().isEmpty(); }
+
+bool MultiChannelAudioDevice::isDecodingFinished() const
+{
+    QMutexLocker lock(&m_mutex);
+    return m_finished;
+}
+
+/** @brief Prepare output before converting and storing each decoded block. */
+void MultiChannelAudioDevice::onDecoderBufferReady()
+{
+    if (m_stopping || m_audioError != AUDIO::AUDIO_ERR_NONE)
+        return;
+    const QAudioBuffer buffer = m_decoder->read();
+    if (!buffer.isValid() || !buffer.format().isValid()) {
+        fail(tr("Invalid decoded audio buffer."));
+        return;
+    }
+    if (!audioFormat().isValid()) {
+        const QAudioFormat format = outputFormatForSource(buffer.format());
+        setAudioFormat(format);
+        emit outputFormatReady(format, buffer.format().channelCount());
+        if (m_stopping || m_audioError != AUDIO::AUDIO_ERR_NONE)
+            return;
+    }
+    QString error;
+    if (!appendBuffer(buffer, &error))
+        fail(error);
+}
+
+void MultiChannelAudioDevice::onDecoderFinished()
+{
+    if (m_stopping || m_audioError != AUDIO::AUDIO_ERR_NONE)
+        return;
+    finishDecoding();
+    if (!audioFormat().isValid()) {
+        fail(tr("The audio file contains no decodable audio frames."));
+        return;
+    }
+    emit decodingFinished();
+}
+
+void MultiChannelAudioDevice::onDecoderError(QAudioDecoder::Error error)
+{
+    if (error != QAudioDecoder::NoError && !m_stopping)
+        fail(m_decoder->errorString());
+}
+
+void MultiChannelAudioDevice::onDecoderDurationChanged(qint64 milliseconds)
+{
+    if (!m_stopping && milliseconds > 0)
+        emit audioDurationDetected(milliseconds);
+}
+
+void MultiChannelAudioDevice::fail(const QString &message)
+{
+    m_audioError = AUDIO::AUDIO_ERR_DECODER;
+    m_lastErrorText = message;
+    stop();
+    emit audioErrorOccurred();
 }
 
 /**
@@ -61,8 +181,12 @@ MultiChannelAudioDevice::MultiChannelAudioDevice(QObject *parent) : QIODevice(pa
  */
 void MultiChannelAudioDevice::resetAudio()
 {
+    resetVuLevel(true);
+    m_leftFFT.clearBuffer();
+    m_rightFFT.clearBuffer();
     QMutexLocker lock(&m_mutex);
     m_pcm.clear();
+    m_deliveredBytes = 0;
     m_sourceFormat = QAudioFormat();
     m_format = QAudioFormat();
     m_position = 0;
@@ -172,13 +296,10 @@ bool MultiChannelAudioDevice::appendBuffer(const QAudioBuffer &buffer, QString *
         *error = tr("The decoded audio exceeds the memory buffer limit.");
         return false;
     }
-    if (!m_format.isValid()) {
+    if (!m_sourceFormat.isValid()) {
         m_sourceFormat = source;
-        m_format = source;
-        m_format.setChannelCount(4);
-        m_format.setSampleSize(16);
-        m_format.setSampleType(QAudioFormat::SignedInt);
-        m_format.setByteOrder(QAudioFormat::LittleEndian);
+        if (!m_format.isValid())
+            m_format = outputFormatForSource(source);
         m_position = (m_pendingSeekMs / 1000 * m_format.sampleRate() +
                       m_pendingSeekMs % 1000 * m_format.sampleRate() / 1000) * FrameBytes;
     }
@@ -206,6 +327,28 @@ QAudioFormat MultiChannelAudioDevice::audioFormat() const
 {
     QMutexLocker lock(&m_mutex);
     return m_format;
+}
+
+/**
+ * @brief Describe the fixed four-channel, signed 16-bit conversion output.
+ * @param source Decoded format providing the sample rate.
+ */
+QAudioFormat MultiChannelAudioDevice::outputFormatForSource(const QAudioFormat &source)
+{
+    QAudioFormat format;
+    format.setSampleRate(source.sampleRate());
+    format.setCodec("audio/pcm");
+    format.setChannelCount(4);
+    format.setSampleSize(16);
+    format.setSampleType(QAudioFormat::SignedInt);
+    format.setByteOrder(QAudioFormat::LittleEndian);
+    return format;
+}
+
+void MultiChannelAudioDevice::setAudioFormat(const QAudioFormat &format)
+{
+	QMutexLocker lock(&m_mutex);
+	m_format = format;
 }
 
 /**
@@ -294,6 +437,11 @@ bool MultiChannelAudioDevice::seekMs(qint64 ms)
             return false;
         m_position = position;
     }
+    ++m_generation; // Discard queued FFT blocks from before the seek.
+    lock.unlock();
+    resetVuLevel();
+    m_leftFFT.clearBuffer();
+    m_rightFFT.clearBuffer();
     return true;
 }
 
@@ -363,10 +511,73 @@ qint64 MultiChannelAudioDevice::readData(char *data, qint64 maxlen)
         const qint16 value = qFromLittleEndian<qint16>(samples + offset);
         qToLittleEndian(qint16(qRound(value * gain)), samples + offset);
     }
+    const auto *pcm = reinterpret_cast<const qint16 *>(data);
+    const int frames = int(copied / FrameBytes);
+    if (frames > 0) {
+        m_frontMeter.process(pcm, frames, 4, m_format.sampleRate(), normalizedLittleEndianSample);
+        m_surroundMeter.process(pcm + 2, frames, 4, m_format.sampleRate(), normalizedLittleEndianSample);
+    }
+    m_deliveredBytes += copied;
     const quint64 generation = m_generation;
-    const QByteArray block(data, int(copied));
+    const QByteArray block = isFFTEnabled() ? QByteArray(data, int(copied)) : QByteArray();
     lock.unlock();
-    if (copied)
+    if (!block.isEmpty())
         emit samplesRead(block, generation);
     return copied;
+}
+
+/** @brief Retrieve the front and surround meters at the same output position. */
+void MultiChannelAudioDevice::takeVuLevels(qint64 displayFrame, qreal &fl, qreal &fr, qreal &sl, qreal &sr)
+{
+    m_frontMeter.take(displayFrame, fl, fr);
+    m_surroundMeter.take(displayFrame, sl, sr);
+}
+
+void MultiChannelAudioDevice::resetVuLevel(bool restartStream)
+{
+    m_frontMeter.reset(restartStream);
+    m_surroundMeter.reset(restartStream);
+}
+
+qint64 MultiChannelAudioDevice::deliveredBytes() const
+{
+    QMutexLocker lock(&m_mutex);
+    return m_deliveredBytes;
+}
+
+void MultiChannelAudioDevice::setFFTEnabled(bool enabled)
+{
+    m_fftEnabled.storeRelaxed(enabled);
+    m_leftFFT.clearBuffer();
+    m_rightFFT.clearBuffer();
+}
+
+/** @brief Process owned sample copies on the device's thread, outside readData(). */
+void MultiChannelAudioDevice::onSamplesRead(const QByteArray &samples, quint64 sourceGeneration)
+{
+    if (!isFFTEnabled() || sourceGeneration != generation())
+        return;
+    const int frames = samples.size() / FrameBytes;
+    const auto *data = reinterpret_cast<const uchar *>(samples.constData());
+    for (int frame = 0; frame < frames; ++frame) {
+        m_leftFFT.appendToBuffer(normalizedSample(qFromLittleEndian<qint16>(data + frame * FrameBytes)));
+        m_rightFFT.appendToBuffer(normalizedSample(qFromLittleEndian<qint16>(data + frame * FrameBytes + 2)));
+    }
+    const qreal maxFrequency = audioFormat().sampleRate() / 2.0;
+    m_leftSpectrum.setMaxFrequency(maxFrequency);
+    m_rightSpectrum.setMaxFrequency(maxFrequency);
+    while (m_leftFFT.bufferFilled()) {
+        m_leftFFT.calculateFFT();
+        m_leftSpectrum.fillSpectrumFFTQVectorArray(m_leftFFT.fftComplexArray());
+        emit frqSpectrumChanged(&m_leftSpectrum);
+        if (!isFFTEnabled() || sourceGeneration != generation())
+            return;
+    }
+    while (m_rightFFT.bufferFilled()) {
+        m_rightFFT.calculateFFT();
+        m_rightSpectrum.fillSpectrumFFTQVectorArray(m_rightFFT.fftComplexArray());
+        emit frqSpectrumChanged(&m_rightSpectrum);
+        if (!isFFTEnabled() || sourceGeneration != generation())
+            return;
+    }
 }

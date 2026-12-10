@@ -54,6 +54,15 @@ int AudioPlayer::currentAudioSlotNumber() const
 	return m_parentAudioSlot.slotNumber;
 }
 
+/**
+ * @brief Returns runtime of current running audio fx in parent slot
+ * @return runtime in milliseconds or -1, if nothing is running
+ */
+int AudioPlayer::currentRunTimeMs() const
+{
+	return m_parentAudioSlot.currentRunTime();
+}
+
 bool AudioPlayer::setStartDelay(int ms)
 {
 	if (ms <= 0)

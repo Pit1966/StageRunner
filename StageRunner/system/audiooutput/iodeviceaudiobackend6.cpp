@@ -61,7 +61,8 @@ IODeviceAudioBackend::IODeviceAudioBackend(AudioSlot &audioChannel, const QStrin
 	connect(m_audioSink,SIGNAL(stateChanged(QAudio::State)),this,SLOT(onAudioOutputStatusChanged(QAudio::State)));
 	connect(m_audioIODev,SIGNAL(readReady()),this,SLOT(onAudioIODevReadReady()),Qt::QueuedConnection);
 	connect(m_audioIODev,SIGNAL(audioDurationDetected(qint64)),this,SLOT(onMediaDurationDetected(qint64)));
-    m_meterTimer = new QTimer(this);
+
+	m_meterTimer = new QTimer(this);
     m_meterTimer->setInterval(20);
     m_meterTimer->setTimerType(Qt::PreciseTimer);
     connect(m_meterTimer, &QTimer::timeout, this, [this]() {

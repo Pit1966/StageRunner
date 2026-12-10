@@ -6,13 +6,11 @@
 #include "multichannelaudiobuffer.h"
 #include "audioformat.h"
 #include "system/log.h"
+#include "system/audioslot.h"
 #include "tool/psmovingaverage.h"
 #include <QFile>
-#include <QUrl>
 #include <QMediaDevices>
 #include <QTimer>
-#include <QtEndian>
-#include <cmath>
 
 using namespace AUDIO;
 
@@ -22,19 +20,38 @@ using namespace AUDIO;
  * @param deviceName Output device name; an empty or unknown name selects the default device.
  */
 MultiChannelAudioBackend::MultiChannelAudioBackend(AudioSlot &slot, const QString &deviceName)
-    : AudioPlayer(slot), m_device(new MultiChannelAudioDevice(this)),
-      m_outputDevice(QMediaDevices::defaultAudioOutput())
+	: AudioPlayer(slot), m_audioIODev(new MultiChannelAudioDevice(this)),
+	  m_outputDevice(QMediaDevices::defaultAudioOutput())
 {
-    if (!deviceName.isEmpty() && deviceName != "system default") {
-        for (const auto &device : QMediaDevices::audioOutputs()) {
-            if (device.description() == deviceName) {
-                m_outputDevice = device;
-                break;
-            }
-        }
-    }
-    connect(m_device, &MultiChannelAudioDevice::samplesRead,
-            this, &MultiChannelAudioBackend::processSamples, Qt::QueuedConnection);
+	if (!deviceName.isEmpty() && deviceName != "system default") {
+		for (const auto &device : QMediaDevices::audioOutputs()) {
+			if (device.description() == deviceName) {
+				m_outputDevice = device;
+				break;
+			}
+		}
+	}
+	connect(m_audioIODev, &MultiChannelAudioDevice::outputFormatReady,
+			this, &MultiChannelAudioBackend::onAudioOutputFormatReady);
+	connect(m_audioIODev, &QIODevice::readyRead,
+			this, &MultiChannelAudioBackend::onAudioIODevDataAvailable, Qt::QueuedConnection);
+	connect(m_audioIODev, &MultiChannelAudioDevice::decodingFinished,
+			this, &MultiChannelAudioBackend::onAudioIODevDataAvailable);
+	connect(m_audioIODev, &MultiChannelAudioDevice::audioErrorOccurred,
+			this, &MultiChannelAudioBackend::onAudioIODevError);
+	connect(m_audioIODev, &MultiChannelAudioDevice::audioDurationDetected,
+			this, &MultiChannelAudioBackend::onMediaDurationDetected);
+	connect(m_audioIODev, &MultiChannelAudioDevice::frqSpectrumChanged,
+			this, &MultiChannelAudioBackend::frqSpectrumChanged);
+
+	m_meterTimer = new QTimer(this);
+	m_meterTimer->setInterval(20);
+	m_meterTimer->setTimerType(Qt::PreciseTimer);
+	connect(m_meterTimer, &QTimer::timeout, this, &MultiChannelAudioBackend::onMeterTimeout);
+	m_finishTimer = new QTimer(this);
+	m_finishTimer->setSingleShot(true);
+	m_finishTimer->setInterval(0);
+	connect(m_finishTimer, &QTimer::timeout, this, &MultiChannelAudioBackend::onPlaybackFinished);
 }
 
 /**
@@ -42,18 +59,12 @@ MultiChannelAudioBackend::MultiChannelAudioBackend(AudioSlot &slot, const QStrin
  */
 MultiChannelAudioBackend::~MultiChannelAudioBackend()
 {
-    m_stopping = true;
-    if (m_output) {
-        m_output->disconnect(this);
-        m_output->stop();
-        delete m_output;
-    }
-    if (m_decoder) {
-        m_decoder->disconnect(this);
-        m_decoder->stop();
-    }
-    delete m_leftAvg;
-    delete m_rightAvg;
+	disconnect();
+	stop();
+	delete m_audioSink;
+	delete m_audioIODev;
+	delete m_leftAvg;
+	delete m_rightAvg;
 }
 
 /**
@@ -65,86 +76,66 @@ MultiChannelAudioBackend::~MultiChannelAudioBackend()
  */
 bool MultiChannelAudioBackend::setSourceFilename(const QString &path, const QString &fxName)
 {
-    stop();
-    if (!QFile::exists(path))
-        return false;
-    delete m_output;
-    m_output = nullptr;
-    delete m_decoder;
-    m_decoder = nullptr;
-    m_audioError = AUDIO_ERR_NONE;
-    m_audioErrorString.clear();
-    m_mediaPath = path;
-    m_fxName = fxName;
-    m_device->resetAudio();
-    m_leftFFT.clearBuffer();
-    m_rightFFT.clearBuffer();
-    m_currentPlaybackSamplerate = 0;
-    m_loopCnt = 1;
-    QString layoutError;
-    if (!MultiChannelAudioDevice::validateSourceLayout(path, &layoutError)) {
-        fail(layoutError, AUDIO_ERR_DECODER);
-        return false;
-    }
-    m_decoder = new QAudioDecoder(this);
-    connect(m_decoder, &QAudioDecoder::bufferReady, this, &MultiChannelAudioBackend::processBuffer);
-    connect(m_decoder, &QAudioDecoder::finished, this, [this] {
-        if (m_stopping || m_audioError != AUDIO_ERR_NONE) return;
-        m_device->finishDecoding();
-        if (!m_device->audioFormat().isValid()) {
-            fail(tr("The audio file contains no decodable audio frames."), AUDIO_ERR_DECODER);
-            return;
-        }
-        tryStart();
-    });
-    connect(m_decoder, QOverload<QAudioDecoder::Error>::of(&QAudioDecoder::error), this,
-            [this](QAudioDecoder::Error error) {
-        if (error != QAudioDecoder::NoError && !m_stopping)
-            fail(m_decoder->errorString(), AUDIO_ERR_DECODER);
-    });
-    connect(m_decoder, &QAudioDecoder::durationChanged, this, [this](qint64 ms) {
-        if (ms > 0)
-            emit mediaDurationChanged(ms);
-    });
-    // Preserve the decoder's native channel count and sample rate. Requesting quad
-    // here could downmix center/LFE before we have a chance to discard them.
-    m_decoder->setSource(QUrl::fromLocalFile(path));
-    m_decoder->setAudioFormat(QAudioFormat());
-    m_decoder->start();
-    return m_audioError == AUDIO_ERR_NONE;
+	stop();
+	if (!QFile::exists(path))
+		return false;
+	delete m_audioSink;
+	m_audioSink = nullptr;
+	m_audioError = AUDIO_ERR_NONE;
+	m_audioErrorString.clear();
+	AudioPlayer::setSourceFilename(path, fxName);
+	m_loopCnt = 1;
+	if (!m_audioIODev->setSourceFilename(path))
+		return false;
+	m_audioIODev->start(1);
+	return m_audioError == AUDIO_ERR_NONE;
 }
 
 /**
- * @brief Convert a decoded buffer and prepare the four-channel output.
- *
- * The first buffer determines the sample rate. Unsupported output formats
- * are reported as errors instead of falling back to stereo.
+ * @brief Validate the device's output format and prepare the sink before conversion.
+ * @note Source sample rate is known only after the first decoder block arrives.
  */
-void MultiChannelAudioBackend::processBuffer()
+void MultiChannelAudioBackend::onAudioOutputFormatReady(const QAudioFormat &format, int sourceChannels)
 {
-    if (m_stopping || m_audioError != AUDIO_ERR_NONE)
-        return;
-    const QAudioBuffer buffer = m_decoder->read();
-    QString error;
-    if (!m_device->appendBuffer(buffer, &error)) {
-        fail(error, AUDIO_ERR_DECODER);
-        return;
-    }
-    if (!m_output) {
-        const QAudioFormat format = m_device->audioFormat();
-        if (m_outputDevice.isNull() || !m_outputDevice.isFormatSupported(format)) {
-            fail(tr("Audio device '%1' does not support four-channel, 16-bit PCM at %2 Hz.")
-                 .arg(m_outputDevice.description()).arg(format.sampleRate()), AUDIO_ERR_PROBE);
-            return;
-        }
-        m_output = new QAudioSink(m_outputDevice, format, this);
-        connect(m_output, &QAudioSink::stateChanged, this, &MultiChannelAudioBackend::outputStateChanged);
-        applyOutputBufferSize();
-        m_output->setVolume(m_volumeGain);
-        // Use the decoded source format, not the always-four-channel output format.
-        emit meterChannelCountChanged(buffer.format().channelCount() >= 4 ? 4 : 2);
-    }
-    tryStart();
+	if (m_stopping || m_audioError != AUDIO_ERR_NONE || m_audioSink)
+		return;
+	if (m_outputDevice.isNull()) {
+		fail(tr("No audio output device is available."), AUDIO_ERR_PROBE);
+		return;
+	}
+	QString description;
+	QDebug(&description) << format;
+	LOGTEXT(tr("Audioformat: %1").arg(description));
+	if (!m_outputDevice.isFormatSupported(format)) {
+		fail(tr("Audio device '%1' does not support four-channel, 16-bit PCM at %2 Hz.")
+			 .arg(m_outputDevice.description()).arg(format.sampleRate()), AUDIO_ERR_PROBE);
+		return;
+	}
+	m_audioSink = new QAudioSink(m_outputDevice, format, this);
+	connect(m_audioSink, &QAudioSink::stateChanged, this, &MultiChannelAudioBackend::onAudioOutputStatusChanged);
+	applyOutputBufferSize();
+	m_audioSink->setVolume(m_volumeGain);
+	emit meterChannelCountChanged(sourceChannels >= 4 ? 4 : 2);
+}
+
+void MultiChannelAudioBackend::onAudioIODevDataAvailable()
+{
+	// Decoding may finish after the sink already reported IdleState.
+	if (m_startRequested && m_audioSink && m_audioSink->state() == QAudio::IdleState && m_audioIODev->atEnd()) {
+		m_finishTimer->start();
+		return;
+	}
+	tryStart();
+}
+
+void MultiChannelAudioBackend::onAudioIODevError()
+{
+	fail(m_audioIODev->lastErrorText(), m_audioIODev->audioError());
+}
+
+void MultiChannelAudioBackend::onMediaDurationDetected(qint64 milliseconds)
+{
+	emit mediaDurationChanged(milliseconds);
 }
 
 /**
@@ -153,13 +144,15 @@ void MultiChannelAudioBackend::processBuffer()
  */
 void MultiChannelAudioBackend::start(int loops)
 {
-    if (m_audioError != AUDIO_ERR_NONE || !m_decoder)
-        return;
-    m_device->setLoopCount(loops);
-    m_loopTarget = loops < 0 ? -1 : qMax(1, loops);
-    m_startRequested = true;
-    setStatus(AUDIO_BUFFERING);
-    tryStart();
+	if (m_audioError != AUDIO_ERR_NONE || !m_audioIODev->hasSource())
+		return;
+	m_loopCnt = 1;
+	m_audioIODev->setLoopCount(loops);
+	m_loopTarget = loops < 0 ? -1 : qMax(1, loops);
+	m_firstOutputProgressLogged = false;
+	m_startRequested = true;
+	setStatus(AUDIO_BUFFERING);
+	tryStart();
 }
 
 /**
@@ -167,30 +160,30 @@ void MultiChannelAudioBackend::start(int loops)
  */
 void MultiChannelAudioBackend::tryStart()
 {
-    if (m_startRequested && m_device->atEnd()) {
-        // An initial seek may point at or beyond the end of a short file.
-        if (!m_output || m_output->state() == QAudio::StoppedState)
-            stop();
-        return;
-    }
-    if (!m_startRequested || !m_output || m_paused || m_startDelayedTimerId ||
-        m_audioError != AUDIO_ERR_NONE || m_device->bytesAvailable() == 0)
-        return;
-    if (m_output->state() == QAudio::StoppedState) {
-        applyOutputBufferSize();
-        // The first decoder block may be much smaller than the output's initial
-        // read. Avoid interleaving that block with synthetic underrun silence.
-        const qint64 requested = m_bufferDurationMs > 0
-            ? AudioBufferSettings::bytesForDuration(m_bufferDurationMs, m_output->format())
-            : m_bufferSize;
-        const qint64 minimum = qMax(qint64(m_output->format().bytesForDuration(40000)),
-                                   qMax(requested, qint64(m_output->bufferSize())));
-        if (!m_device->readyForPlayback(minimum))
-            return;
-        m_output->start(m_device);
-        if (m_output->error() != QAudio::NoError)
-            fail(tr("Could not start four-channel audio output (error %1).").arg(m_output->error()), AUDIO_ERR_PROBE);
-    }
+	if (m_startRequested && m_audioIODev->atEnd()) {
+		// An initial seek may point at or beyond the end of a short file.
+		if (!m_audioSink || m_audioSink->state() == QAudio::StoppedState)
+			stop();
+		return;
+	}
+	if (!m_startRequested || !m_audioSink || m_paused || m_startDelayedTimerId ||
+			m_audioError != AUDIO_ERR_NONE || m_audioIODev->bytesAvailable() == 0)
+		return;
+	if (m_audioSink->state() == QAudio::StoppedState) {
+		applyOutputBufferSize();
+		// The first decoder block may be much smaller than the output's initial
+		// read. Avoid interleaving that block with synthetic underrun silence.
+		const qint64 requested = m_bufferDurationMs > 0
+				? AudioBufferSettings::bytesForDuration(m_bufferDurationMs, m_audioSink->format())
+				: m_bufferSize;
+		const qint64 minimum = qMax(qint64(m_audioSink->format().bytesForDuration(40000)),
+									qMax(requested, qint64(m_audioSink->bufferSize())));
+		if (!m_audioIODev->readyForPlayback(minimum))
+			return;
+		m_audioSink->start(m_audioIODev);
+		if (m_audioSink->error() != QAudio::NoError)
+			fail(tr("Could not start four-channel audio output (error %1).").arg(m_audioSink->error()), AUDIO_ERR_PROBE);
+	}
 }
 
 /**
@@ -199,21 +192,29 @@ void MultiChannelAudioBackend::tryStart()
  */
 void MultiChannelAudioBackend::stop()
 {
-    m_stopping = true;
-    m_startRequested = false;
-    m_paused = false;
-    if (m_startDelayedTimerId) {
-        killTimer(m_startDelayedTimerId);
-        m_startDelayedTimerId = 0;
-    }
-    if (m_output)
-        m_output->stop();
-    if (m_decoder)
-        m_decoder->stop();
-    m_device->finishDecoding();
-    m_stopping = false;
-    setStatus(AUDIO_STOPPED);
-    emit vuLevelsChanged(0, 0, 0, 0);
+	m_stopping = true;
+	m_startRequested = false;
+	m_paused = false;
+	if (m_startDelayedTimerId) {
+		killTimer(m_startDelayedTimerId);
+		m_startDelayedTimerId = 0;
+	}
+	m_meterTimer->stop();
+	m_finishTimer->stop();
+	if (m_audioSink) {
+		// Match IODeviceAudioBackend's Qt 6 suspended-to-stopped workaround.
+		if (m_audioSink->state() == QAudio::SuspendedState) {
+			m_audioSink->reset();
+			m_audioSink->resume();
+		}
+		m_audioSink->stop();
+	}
+	m_audioIODev->stop();
+	m_meterFrontLeft = m_meterFrontRight = 0;
+	m_meterSurroundLeft = m_meterSurroundRight = 0;
+	m_stopping = false;
+	setStatus(AUDIO_STOPPED);
+	emit vuLevelsChanged(0, 0, 0, 0);
 }
 
 /**
@@ -222,24 +223,24 @@ void MultiChannelAudioBackend::stop()
  */
 void MultiChannelAudioBackend::pause(bool paused)
 {
-    m_paused = paused;
-    if (paused) {
-        if (m_output && m_output->state() != QAudio::StoppedState)
-            m_output->suspend();
-        setStatus(AUDIO_PAUSED);
-    } else {
-        if (m_output && m_output->state() == QAudio::SuspendedState)
-            m_output->resume();
-        else
-            tryStart();
-    }
+	m_paused = paused;
+	if (paused) {
+		if (m_audioSink && m_audioSink->state() != QAudio::StoppedState)
+			m_audioSink->suspend();
+		setStatus(AUDIO_PAUSED);
+	} else {
+		if (m_audioSink && m_audioSink->state() == QAudio::SuspendedState)
+			m_audioSink->resume();
+		else
+			tryStart();
+	}
 }
 
 /**
  * @brief Get the current read position in the decoded audio.
  * @return Position in microseconds, excluding output-device latency.
  */
-qint64 MultiChannelAudioBackend::currentPlayPosUs() const { return m_device->positionUs(); }
+qint64 MultiChannelAudioBackend::currentPlayPosUs() const { return m_audioIODev->positionUs(); }
 /**
  * @brief Get the current read position in milliseconds.
  * @return Position in milliseconds, excluding output-device latency.
@@ -247,22 +248,22 @@ qint64 MultiChannelAudioBackend::currentPlayPosUs() const { return m_device->pos
 qint64 MultiChannelAudioBackend::currentPlayPosMs() const { return currentPlayPosUs() / 1000; }
 
 /**
- * @brief Change the playback position and discard already queued output.
+ * @brief Change the read position without restarting the audio output.
  * @param ms Requested position in milliseconds from the beginning of the file.
  * @return true if the position was accepted; false for an invalid or unavailable position.
  */
 bool MultiChannelAudioBackend::seekPlayPosMs(qint64 ms)
 {
-    if (!m_device->seekMs(ms))
-        return false;
-    // Discard samples already queued for the old position.
-    if (m_output && m_output->state() != QAudio::StoppedState) {
-        m_stopping = true;
-        m_output->reset();
-        m_stopping = false;
-        tryStart();
-    }
-    return true;
+	if (!m_audioIODev->seekMs(ms))
+		return false;
+	m_meterFrontLeft = m_meterFrontRight = 0;
+	m_meterSurroundLeft = m_meterSurroundRight = 0;
+	m_finishTimer->stop();
+	// Like IODeviceAudioBackend, keep the output running. Already queued audio
+	// drains normally; subsequent reads use the new position. Also retry a
+	// pending start if seeking made buffered data available.
+	tryStart();
+	return true;
 }
 
 /**
@@ -272,10 +273,10 @@ bool MultiChannelAudioBackend::seekPlayPosMs(qint64 ms)
  */
 void MultiChannelAudioBackend::setVolume(int volume, int maximum)
 {
-    m_currentVolume = volume;
-    m_volumeGain = maximum > 0 ? qBound(0.0, qreal(volume) / maximum, 1.0) : 0;
-    if (m_output)
-        m_output->setVolume(m_volumeGain);
+	m_currentVolume = volume;
+	m_volumeGain = maximum > 0 ? qBound(0.0, qreal(volume) / maximum, 1.0) : 0;
+	if (m_audioSink)
+		m_audioSink->setVolume(m_volumeGain);
 }
 
 /**
@@ -285,8 +286,8 @@ void MultiChannelAudioBackend::setVolume(int volume, int maximum)
  */
 void MultiChannelAudioBackend::setPanning(int pan, int maximum)
 {
-    m_currentPan = pan;
-    m_device->setPanning(pan, maximum);
+	m_currentPan = pan;
+	m_audioIODev->setPanning(pan, maximum);
 }
 
 /**
@@ -296,10 +297,10 @@ void MultiChannelAudioBackend::setPanning(int pan, int maximum)
  */
 void MultiChannelAudioBackend::setAudioBufferSize(int bytes)
 {
-    m_bufferDurationMs = 0;
-    m_bufferSize = bytes;
-    if (m_output && m_output->state() == QAudio::StoppedState)
-        applyOutputBufferSize();
+	m_bufferDurationMs = 0;
+	m_bufferSize = bytes;
+	if (m_audioSink && m_audioSink->state() == QAudio::StoppedState)
+		applyOutputBufferSize();
 }
 
 /**
@@ -308,17 +309,17 @@ void MultiChannelAudioBackend::setAudioBufferSize(int bytes)
  */
 void MultiChannelAudioBackend::applyOutputBufferSize()
 {
-    // Qt 6 has no device realm; use frame alignment without the Qt 5 Pulse workaround.
-    const QString realm;
-    const int requested = m_bufferDurationMs > 0
-        ? AudioBufferSettings::bytesForDuration(m_bufferDurationMs, m_output->format()) : m_bufferSize;
-    const int effective = MultiChannelAudio::outputBufferSize(requested, m_output->format(), realm);
-    if (effective > 0 && m_output->bufferSize() != effective) {
-        m_output->setBufferSize(effective);
-        if (effective != requested)
-            LOGTEXT(tr("Multichannel audio: align output buffer from %1 to %2 bytes for %3.")
-                    .arg(requested).arg(effective).arg(realm));
-    }
+	// Qt 6 has no device realm; use frame alignment without the Qt 5 Pulse workaround.
+	const QString realm;
+	const int requested = m_bufferDurationMs > 0
+			? AudioBufferSettings::bytesForDuration(m_bufferDurationMs, m_audioSink->format()) : m_bufferSize;
+	const int effective = MultiChannelAudio::outputBufferSize(requested, m_audioSink->format(), realm);
+	if (effective > 0 && m_audioSink->bufferSize() != effective) {
+		m_audioSink->setBufferSize(effective);
+		if (effective != requested)
+			LOGTEXT(tr("Multichannel audio: align output buffer from %1 to %2 bytes for %3.")
+					.arg(requested).arg(effective).arg(realm));
+	}
 }
 
 /**
@@ -327,7 +328,7 @@ void MultiChannelAudioBackend::applyOutputBufferSize()
  */
 int MultiChannelAudioBackend::audioBufferSize() const
 {
-    return m_output ? m_output->bufferSize() : m_bufferSize;
+	return m_audioSink ? m_audioSink->bufferSize() : m_bufferSize;
 }
 
 /**
@@ -340,31 +341,28 @@ void MultiChannelAudioBackend::delayedStartEvent() { tryStart(); }
  * @param state New Qt audio output state.
  * @note Natural completion waits for IdleState so buffered audio is not truncated.
  */
-void MultiChannelAudioBackend::outputStateChanged(QAudio::State state)
+void MultiChannelAudioBackend::onAudioOutputStatusChanged(QAudio::State state)
 {
-    if (m_stopping)
-        return;
-    if (state == QAudio::ActiveState)
-        setStatus(AUDIO_RUNNING);
-    else if (state == QAudio::SuspendedState)
-        setStatus(AUDIO_PAUSED);
-    else if (state == QAudio::IdleState) {
-        // Idle means Qt has drained its output buffer. Do not stop in readData:
-        // that would truncate the tail still waiting in QAudioSink.
-        if (m_device->atEnd()) {
-            const quint64 generation = m_device->generation();
-            QTimer::singleShot(0, this, [this, generation] {
-                if (generation == m_device->generation() && m_output &&
-                    m_output->state() == QAudio::IdleState && m_device->atEnd())
-                    stop();
-            });
-        } else {
-            emit audioIdleEventsChanged(++m_audioIdleEventCount);
-        }
-    } else if (state == QAudio::StoppedState && m_startRequested) {
-        fail(tr("Four-channel audio output stopped unexpectedly (error %1).")
-             .arg(m_output->error()), AUDIO_ERR_PROBE);
-    }
+	if (m_stopping)
+		return;
+	if (state == QAudio::ActiveState) {
+		m_meterTimer->start();
+		setStatus(AUDIO_RUNNING);
+	} else if (state == QAudio::SuspendedState) {
+		m_meterTimer->stop();
+		setStatus(AUDIO_PAUSED);
+	} else if (state == QAudio::IdleState) {
+		// Idle means Qt has drained its output buffer. Do not stop in readData:
+		// that would truncate the tail still waiting in QAudioSink.
+		if (m_audioIODev->atEnd()) {
+			m_finishTimer->start();
+		} else {
+			emit audioIdleEventsChanged(++m_audioIdleEventCount);
+		}
+	} else if (state == QAudio::StoppedState && m_startRequested) {
+		fail(tr("Four-channel audio output stopped unexpectedly (error %1).")
+			 .arg(m_audioSink->error()), AUDIO_ERR_PROBE);
+	}
 }
 
 /**
@@ -373,10 +371,10 @@ void MultiChannelAudioBackend::outputStateChanged(QAudio::State state)
  */
 void MultiChannelAudioBackend::setStatus(AudioStatus status)
 {
-    if (m_status != status) {
-        m_status = status;
-        emit statusChanged(status);
-    }
+	if (m_currentAudioStatus != status) {
+		m_currentAudioStatus = status;
+		emit statusChanged(status);
+	}
 }
 
 /**
@@ -386,39 +384,75 @@ void MultiChannelAudioBackend::setStatus(AudioStatus status)
  */
 void MultiChannelAudioBackend::fail(const QString &message, AudioErrorType error)
 {
-    m_audioError = error;
-    m_audioErrorString = message;
-    LOGERROR(tr("Multichannel audio '%1': %2").arg(m_mediaPath, message));
-    stop();
-    setStatus(AUDIO_ERROR);
+	m_audioError = error;
+	m_audioErrorString = message;
+	LOGERROR(tr("Multichannel audio '%1': %2").arg(m_mediaPath, message));
+	stop();
+	setStatus(AUDIO_ERROR);
+}
+
+/** @brief Stop only after the sink has consumed the final buffered frames. */
+void MultiChannelAudioBackend::onPlaybackFinished()
+{
+	logFirstOutputProgress();
+	if (m_audioSink && m_audioSink->state() == QAudio::IdleState && m_audioIODev->atEnd())
+		stop();
+}
+
+/** @brief Publish playback-aligned meters and keep progress/fade handling ticking. */
+void MultiChannelAudioBackend::onMeterTimeout()
+{
+	if (!m_startRequested || !m_audioSink)
+		return;
+	logFirstOutputProgress();
+	const QAudioFormat format = m_audioSink->format();
+	const qint64 position = AudioLevelMeter::displayFrame(
+				m_audioIODev->deliveredBytes(), m_audioSink->bufferSize(), m_audioSink->bytesFree(),
+				format.bytesPerFrame(), format.sampleRate(), m_meterDisplayOffsetMs);
+	m_audioIODev->takeVuLevels(position, m_meterFrontLeft, m_meterFrontRight,
+							   m_meterSurroundLeft, m_meterSurroundRight);
+	m_loopCnt = m_audioIODev->currentLoop();
+	emit vuLevelChanged(m_meterFrontLeft * 1.8, m_meterFrontRight * 1.8);
+	if (!m_startRequested)
+		return;
+	emit vuLevelsChanged(m_meterFrontLeft * 1.8, m_meterFrontRight * 1.8,
+						 m_meterSurroundLeft * 1.8, m_meterSurroundRight * 1.8);
 }
 
 /**
- * @brief Calculate four-channel levels and the existing front-channel FFT.
- * @param samples Copy of the interleaved four-channel PCM supplied to the output.
- * @param generation Source generation used to ignore samples from a previous file.
+ * @brief Log the first observed output progress once per playback request.
+ * @note This is an estimate, sampled by the 20 ms meter timer, not a measurement
+ * of speaker output. Hardware latency, mute and leading silence are not detected.
+ * The elapsed time shares AudioSlot's preparation/running log origin.
  */
-void MultiChannelAudioBackend::processSamples(const QByteArray &samples, quint64 generation)
+void MultiChannelAudioBackend::logFirstOutputProgress()
 {
-    if (!m_startRequested || generation != m_device->generation())
-        return;
-    m_loopCnt = m_device->currentLoop();
-    // Existing signal drives progress/fades and the front-channel FFT.
-    calcVuLevel(samples.constData(), samples.size(), AudioFormat(m_device->audioFormat()));
-    if (!m_startRequested) return; // Progress handling may have stopped the effect.
-    const int frames = samples.size() / 8;
-    if (!frames)
-        return;
-    qreal energy[4] = {};
-    const auto *data = reinterpret_cast<const uchar *>(samples.constData());
-    for (int frame = 0; frame < frames; ++frame) {
-        for (int channel = 0; channel < 4; ++channel) {
-            const qreal value = qFromUnaligned<qint16>(data + frame * 8 + channel * 2) / 32768.0;
-            energy[channel] += value * value;
-        }
-    }
-    emit vuLevelsChanged(1.8 * std::sqrt(energy[0] / frames), 1.8 * std::sqrt(energy[1] / frames),
-                         1.8 * std::sqrt(energy[2] / frames), 1.8 * std::sqrt(energy[3] / frames));
+	if (!m_startRequested || m_firstOutputProgressLogged || !m_audioSink)
+		return;
+
+	const qint64 processedUs = m_audioSink->processedUSecs();
+	if (processedUs <= 0)
+		return;
+
+	m_firstOutputProgressLogged = true;
+
+	DEVELTEXT("Audio output audible start estimated after [ms] %d"
+			  , currentRunTimeMs() - processedUs/1000);
+
+	// DEVELTEXT("Audio output progress first observed (audible-start estimate) after [ms] %d; "
+	// 			 "processed [ms] %.1f; slot %d; polling 20 ms; hardware latency/mute/silence not measured",
+	// 		  currentRunTimeMs(), double(processedUs) / 1000.0,
+	// 			 currentAudioSlotNumber() + 1);
+}
+
+void MultiChannelAudioBackend::setFFTEnabled(bool enabled)
+{
+	m_audioIODev->setFFTEnabled(enabled);
+}
+
+bool MultiChannelAudioBackend::isFFTEnabled() const
+{
+	return m_audioIODev->isFFTEnabled();
 }
 
 /**
@@ -428,7 +462,7 @@ void MultiChannelAudioBackend::processSamples(const QByteArray &samples, quint64
  */
 void MultiChannelAudioBackend::setAudioBufferDurationMs(int milliseconds)
 {
-    m_bufferDurationMs = qBound(AudioBufferSettings::MinimumMs, milliseconds, AudioBufferSettings::MaximumMs);
-    if (m_output && m_output->state() == QAudio::StoppedState)
-        applyOutputBufferSize();
+	m_bufferDurationMs = qBound(AudioBufferSettings::MinimumMs, milliseconds, AudioBufferSettings::MaximumMs);
+	if (m_audioSink && m_audioSink->state() == QAudio::StoppedState)
+		applyOutputBufferSize();
 }

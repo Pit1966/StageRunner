@@ -107,8 +107,9 @@ public:
 	FxAudioItem *currentFxAudio();
 	Executer * currentExecuter();
 	int currentRunTime() const;
-	bool seekPosMs(qint64 ms);
-	bool seekPosPerMille(int perMille);
+	// Cross-thread callers are dispatched synchronously to this slot's thread.
+	Q_INVOKABLE bool seekPosMs(qint64 ms);
+	Q_INVOKABLE bool seekPosPerMille(int perMille);
 	qint64 currentPlayPosMs() const;
 	void storeCurrentSeekPos();
 	inline bool isActive() const {return m_runStatus == AUDIO_RUNNING || m_runStatus == AUDIO_PAUSED;}

@@ -427,7 +427,7 @@ void Log::appendDebugText(const char *str,...)
 	va_list varg_p;
 	va_start(varg_p,str);
 
-	qvsnprintf (temp+pn,950,str,varg_p);
+	std::vsnprintf (temp+pn,950,str,varg_p);
 	qDebug("%s",temp);
 	va_end(varg_p);
 	do_append_log_text(QString(temp),3, MSG_DEBUGTXT, false);
@@ -446,7 +446,7 @@ void Log::appendDevelText(const char *str,...)
 	va_list varg_p;
 	va_start(varg_p,str);
 
-	qvsnprintf (temp+pn,950,str,varg_p);
+	std::vsnprintf (temp+pn,950,str,varg_p);
 	qDebug("%s",temp);
 	va_end(varg_p);
 	do_append_log_text(QString(temp),5, MSG_DEVELTXT,false);
@@ -464,7 +464,7 @@ void Log::appendDebugError(const char *str,...)
 
 	va_list varg_p;
 	va_start(varg_p,str);
-	qvsnprintf (temp+pn,950,str,varg_p);
+	std::vsnprintf (temp+pn,950,str,varg_p);
 	qDebug ("%s",temp);
 	va_end(varg_p);
 	do_append_log_error(QString(temp),3, MSG_DEBUGERR, false);

@@ -6,7 +6,7 @@
 #include "audioplayer.h"
 #include <QAudioDevice>
 #include <QAudioSink>
-#include <QAudioDecoder>
+#include <QTimer>
 
 class MultiChannelAudioDevice;
 
@@ -15,58 +15,74 @@ class MultiChannelAudioDevice;
  */
 class MultiChannelAudioBackend : public AudioPlayer
 {
-    Q_OBJECT
+	Q_OBJECT
+private:
+	MultiChannelAudioDevice *m_audioIODev;
+	QTimer *m_meterTimer;
+	QTimer *m_finishTimer;
+	qreal m_meterFrontLeft = 0, m_meterFrontRight = 0;
+	qreal m_meterSurroundLeft = 0, m_meterSurroundRight = 0;
+	QAudioSink *m_audioSink = nullptr;
+	QAudioDevice m_outputDevice;
+	AUDIO::AudioStatus m_currentAudioStatus = AUDIO::AUDIO_STOPPED;
+	bool m_startRequested = false;
+	bool m_firstOutputProgressLogged = false;
+	bool m_paused = false;
+	bool m_stopping = false;
+	int m_bufferSize = 0;
+	int m_bufferDurationMs = 0;
+	qreal m_volumeGain = 1;
+
 public:
-    MultiChannelAudioBackend(AudioSlot &slot, const QString &deviceName);
-    ~MultiChannelAudioBackend() override;
-    /**
+	MultiChannelAudioBackend(AudioSlot &slot, const QString &deviceName);
+	~MultiChannelAudioBackend() override;
+	/**
      * @brief Identify the multichannel backend.
      * @return AUDIO::OUT_MULTICHANNEL.
      */
-    AUDIO::AudioOutputType outputType() const override { return AUDIO::OUT_MULTICHANNEL; }
-    bool setSourceFilename(const QString &path, const QString &fxName) override;
-    void start(int loops) override;
-    void stop() override;
-    void pause(bool paused) override;
-    qint64 currentPlayPosUs() const override;
-    qint64 currentPlayPosMs() const override;
-    bool seekPlayPosMs(qint64 ms) override;
-    void setVolume(int volume, int maximum) override;
-    void setPanning(int pan, int maximum) override;
-    /**
+	AUDIO::AudioOutputType outputType() const override { return AUDIO::OUT_MULTICHANNEL; }
+	bool setSourceFilename(const QString &path, const QString &fxName) override;
+	void start(int loops) override;
+	void stop() override;
+	void pause(bool paused) override;
+	qint64 currentPlayPosUs() const override;
+	qint64 currentPlayPosMs() const override;
+	bool seekPlayPosMs(qint64 ms) override;
+	void setVolume(int volume, int maximum) override;
+	void setPanning(int pan, int maximum) override;
+	/**
      * @brief Get the last requested volume.
      * @return Volume on the scale passed to setVolume().
      */
-    int volume() const override { return m_currentVolume; }
-    /**
+	int volume() const override { return m_currentVolume; }
+	/**
      * @brief Get the current StageRunner playback status.
      * @return Last recorded audio status.
      */
-    AUDIO::AudioStatus state() const override { return m_status; }
-    void setAudioBufferSize(int bytes) override;
-    void setAudioBufferDurationMs(int milliseconds) override;
-    int audioBufferSize() const override;
-    void delayedStartEvent() override;
+	AUDIO::AudioStatus state() const override { return m_currentAudioStatus; }
+	void setAudioBufferSize(int bytes) override;
+	void setAudioBufferDurationMs(int milliseconds) override;
+	int audioBufferSize() const override;
+	void delayedStartEvent() override;
+	void setFFTEnabled(bool enabled) override;
+	bool isFFTEnabled() const override;
 
 private:
-    void processBuffer();
-    void tryStart();
-    void applyOutputBufferSize();
-    void outputStateChanged(QAudio::State state);
-    void setStatus(AUDIO::AudioStatus status);
-    void fail(const QString &message, AUDIO::AudioErrorType error);
-    void processSamples(const QByteArray &samples, quint64 generation);
+	void tryStart();
+	void logFirstOutputProgress();
+	void applyOutputBufferSize();
+	void setStatus(AUDIO::AudioStatus status);
+	void fail(const QString &message, AUDIO::AudioErrorType error);
 
-    MultiChannelAudioDevice *m_device;
-    QAudioDecoder *m_decoder = nullptr;
-    QAudioSink *m_output = nullptr;
-    QAudioDevice m_outputDevice;
-    AUDIO::AudioStatus m_status = AUDIO::AUDIO_STOPPED;
-    bool m_startRequested = false;
-    bool m_paused = false;
-    bool m_stopping = false;
-    int m_bufferSize = 0;
-    int m_bufferDurationMs = 0;
-    qreal m_volumeGain = 1;
+private slots:
+	void onAudioOutputFormatReady(const QAudioFormat &format, int sourceChannels);
+	void onAudioOutputStatusChanged(QAudio::State state);
+	void onAudioIODevDataAvailable();
+	void onAudioIODevError();
+	void onMediaDurationDetected(qint64 milliseconds);
+	void onPlaybackFinished();
+	void onMeterTimeout();
+
+
 };
 #endif
