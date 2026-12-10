@@ -1,0 +1,1328 @@
+[
+  {
+    "title": "Programmüberblick und Leseführung",
+    "source": "config.h; configvars.pri; main/main.pro; gui/stagerunnermainwin.ui",
+    "blocks": [
+      [
+        "p",
+        "StageRunner bündelt die Steuerung von Ton, Video und Licht für kleine bis mittelgroße Bühnen. Eine Show besteht aus einem Projekt mit FX-Elementen. Diese Elemente können einzeln, über Tastenzuweisungen, über Eingänge oder innerhalb eines automatisierten Ablaufs gestartet werden. Ein FX kann beispielsweise eine Audiodatei, eine Lichtszene, eine Sequenz, ein Skript oder eine Timeline sein."
+      ],
+      [
+        "table",
+        [
+          [
+            "Bereich",
+            "Umfang im vorliegenden Stand"
+          ],
+          [
+            "Audio",
+            "Vier Wiedergabeslots; Lautstärke, Panorama, Fades, Start-/Stoppmarken und Schleifen; mehrere Audio-Backends."
+          ],
+          [
+            "Video",
+            "Videofenster, Schwarzschaltung, Endverhalten und unter Qt 6 eigene Audio-Gerätewahl."
+          ],
+          [
+            "Licht",
+            "Vier DMX-Universen mit je bis zu 512 Adressen; Szenen, Gerätelayouts und vier statische Szenen pro Universum."
+          ],
+          [
+            "Ablauf",
+            "Manuelle Weiterschaltung, Sequenzen, Audio-Playlists, Skripte und Timelines."
+          ],
+          [
+            "Ein-/Ausgabe",
+            "Pluginbasierte DMX-Anbindung, Eingangszuweisungen und Netzwerk-Fernbefehle."
+          ]
+        ]
+      ],
+      [
+        "h",
+        "Für wen dieses Handbuch gedacht ist"
+      ],
+      [
+        "p",
+        "Kapitel 2 bis 12 richten sich an Einrichtung und Bedienung. Kapitel 13 bis 15 erklären FxScript und Fernsteuerung. Kapitel 16 hilft bei Proben und Störungen. Die letzten Kapitel beschreiben Aufbau, Datenhaltung und Wartung für Entwickler sowie die Grenzen des dokumentierten Stands."
+      ],
+      [
+        "p",
+        "Die sichtbaren Texte können je nach geladener Übersetzung deutsch oder englisch erscheinen. Zur eindeutigen Zuordnung nennt das Handbuch überwiegend die englischen Originalbezeichnungen aus den Oberflächendateien. „Slot“ bezeichnet einen Wiedergabeplatz; „Kanal“ kann dagegen einen Audiokanal oder eine DMX-Adresse meinen."
+      ],
+      [
+        "p",
+        "Grundlage ist Version V1.03.00.00, Meilenstein „Zeugin“, auf Commit 5ac489a mit den am 09.12.2026 vorhandenen lokalen Änderungen. Aussagen über Bedienung und Implementierung wurden aus Quellcode, Oberflächendateien und vorhandener Hilfe abgeleitet. Es handelt sich nicht um ein Protokoll eines vollständigen Hardwaretests."
+      ]
+    ]
+  },
+  {
+    "title": "Schnellstart: erste Show",
+    "source": "gui/fxlistwidget.cpp; gui/stagerunnermainwin.cpp; gui/fxitempropertywidget.ui; gui/setupwidget.cpp",
+    "blocks": [
+      [
+        "h",
+        "Audio in wenigen Schritten"
+      ],
+      [
+        "list",
+        [
+          "StageRunner öffnen und unter File → New Project ein neues Projekt anlegen. Anschließend mit Save Project as als .srp speichern.",
+          "Configuration → Setup öffnen. Im Bereich Audio das gewünschte Ausgabegerät für die verwendeten Slots einstellen. Für den Einstieg einen passenden I/O-Device-Modus wählen.",
+          "Edit Mode aktivieren. In der FX-Liste das Kontextmenü öffnen und Add Audio Fx from disk verwenden. Eine lokal verfügbare Audiodatei hinzufügen.",
+          "Open Fx properties öffnen. Einen eindeutigen Namen vergeben, Initial Volume einstellen und bei Bedarf Slot, Start at, Stop at sowie Fade In Time und Fade Out Time festlegen.",
+          "Edit Mode verlassen. Den FX über seine Standardaktion oder eine zugewiesene Taste starten. Slotanzeige und hörbare Ausgabe kontrollieren.",
+          "Projekt speichern. Einen zweiten FX ergänzen und den Wechsel über Sequence Control erproben."
+        ]
+      ],
+      [
+        "h",
+        "Eine erste Lichtszene"
+      ],
+      [
+        "list",
+        [
+          "Das DMX-Interface anschließen. Unter Setup → DMX das verfügbare Plugin wählen, gegebenenfalls Configure plugin öffnen und die Ausgangsleitung dem richtigen Universum zuordnen. Save Line Config verwenden.",
+          "Über New Scene eine Szene anlegen. Das Szenenpanel öffnen und Faderzahl, DMX-Adressen, Kanaltypen und Werte passend zu den angeschlossenen Geräten einstellen.",
+          "Die Szene benennen und Fade-Zeiten festlegen. Mit niedrigen Intensitätswerten beginnen und kontrollieren, welche Geräte tatsächlich reagieren.",
+          "Szene starten, Statusanzeige beobachten und wieder ausblenden. Bei fehlender Ausgabe zuerst Mapping und DMX-Monitor prüfen."
+        ]
+      ],
+      [
+        "h",
+        "Vor der ersten Aufführung"
+      ],
+      [
+        "p",
+        "Eine kleine Testshow ist leichter zu prüfen als ein vollständig programmierter Ablauf. Zuerst Ton, dann Licht und Video einzeln testen; anschließend erst Sequenzen und Skripte kombinieren. Die Arbeitskopie regelmäßig speichern und vor dem Umzug auf einen anderen Rechner eine konsolidierte Kopie erstellen."
+      ]
+    ]
+  },
+  {
+    "title": "Oberfläche, Listen und Betriebsarten",
+    "source": "gui/stagerunnermainwin.ui/.cpp; gui/fxlistwidget.cpp; gui/fxitempropertywidget.ui",
+    "blocks": [
+      [
+        "table",
+        [
+          [
+            "Bereich",
+            "Aufgabe"
+          ],
+          [
+            "FX-Liste",
+            "Showelemente auswählen, ordnen, benennen, starten und im Bearbeitungsmodus verändern."
+          ],
+          [
+            "Sequence Control",
+            "Den nächsten oder vorherigen Schritt des Ablaufs auslösen."
+          ],
+          [
+            "Audio Control",
+            "Wiedergabeslots und laufende Audioeffekte beobachten und bedienen."
+          ],
+          [
+            "Light Control / Scene Status",
+            "Lichtsteuerung und aktive Szenen überblicken."
+          ],
+          [
+            "Sequence Status",
+            "Laufende Sequenzen verfolgen."
+          ],
+          [
+            "Fx Properties Editor",
+            "Eigenschaften des ausgewählten FX bearbeiten."
+          ],
+          [
+            "Templates",
+            "Wiederverwendbare FX-Vorlagen verwalten."
+          ],
+          [
+            "Logging",
+            "Meldungen, Fehler und Diagnoseausgaben lesen."
+          ]
+        ]
+      ],
+      [
+        "h",
+        "Edit Mode und Ausführung"
+      ],
+      [
+        "p",
+        "Edit Mode schaltet die Bearbeitung frei und verändert die Tastaturbehandlung. Im Aufführungsbetrieb werden Tasten im Hauptfenster zur Showsteuerung ausgewertet. Textfelder, geöffnete Dialoge und „Edit once“ beeinflussen den Fokus. Vor einem Tastencue deshalb prüfen, welches Fenster aktiv ist."
+      ],
+      [
+        "p",
+        "Über Docks lassen sich ausgeblendete Bereiche wieder anzeigen. Fensterpositionen, Dock-Anordnung und Splitter werden beim Beenden gespeichert. Fullscreen schaltet die Vollbildansicht; die Info-Anzeige nennt Programm- und Qt-Versionen."
+      ],
+      [
+        "h",
+        "Kontextmenüs"
+      ],
+      [
+        "p",
+        "Die Liste bietet neue Audio-FX, Audio-Playlist, Szene, Sequenz, Skript und Timeline an. Bei vorhandenen Elementen stehen unter anderem Eigenschaften, eigenes Panel, Standardaktion, Umbenennen, Verschieben in BIN und Löschen zur Verfügung. Klonaktionen hängen vom FX-Typ ab. Aktive beziehungsweise verwendete FX werden gegen bestimmte Löschaktionen geschützt."
+      ],
+      [
+        "p",
+        "Im Spaltenkontextmenü können ID, PreDelay, FadeIN, Move, Hold, FadeOUT und PostDelay einzeln ein- oder ausgeblendet werden. Für die Programmierung sind IDs und Zeitspalten hilfreich; für die Aufführung kann die Liste kompakter bleiben."
+      ],
+      [
+        "p",
+        "Drag-and-drop wird von der FX-Liste unterstützt. Nicht jede Zielkombination ist zulässig; das Programm meldet ungeeignete Ziele. Nach Kopieren, Klonen und Verschieben besonders Skriptreferenzen und Timeline-Verknüpfungen prüfen."
+      ]
+    ]
+  },
+  {
+    "title": "Projekte, Medien und Vorlagen",
+    "source": "appcontrol/project.cpp; gui/consolidatedialog.cpp/.ui; gui/stagerunnermainwin.cpp; appcontrol/usersettings.cpp",
+    "blocks": [
+      [
+        "h",
+        "Speichern und Öffnen"
+      ],
+      [
+        "p",
+        "StageRunner-Projekte verwenden die Erweiterung .srp. Der Öffnen-Dialog bietet zusätzlich FxMaster-Projekte (.fxm) an. Das aktuelle Projektformat ist 4; es berücksichtigt die neue Timeline-Struktur. Beim Import älterer Projekte zuerst eine Kopie verwenden und alle Verknüpfungen im Zielstand kontrollieren."
+      ],
+      [
+        "p",
+        "New Project legt einen neuen Arbeitsstand an. Save Project speichert, Save Project as wählt einen neuen Namen oder Pfad. Recent Projects erleichtert das Wiederöffnen. Beim Beenden weist das Programm auf geänderte Projekte und Vorlagen hin. Daraus sollte keine automatische, zeitgesteuerte Sicherung abgeleitet werden."
+      ],
+      [
+        "h",
+        "Konsolidieren"
+      ],
+      [
+        "list",
+        [
+          "Das Projekt zunächst normal speichern. Ohne aktuellen Projektpfad wird der Konsolidierungsdialog aus der Hauptaktion nicht geöffnet.",
+          "File → Consolidate Project aufrufen. Zielordner und Projektname wählen. Die Option zur Erhaltung der FX-IDs passend zu vorhandenen Referenzen setzen.",
+          "Export ausführen und Ergebnis- beziehungsweise Fehlermeldungen beachten. Die Funktion verwendet relative Medienpfade in der exportierten Kopie.",
+          "Die exportierte .srp vom Zielort öffnen und jeden verwendeten Medienpfad testen, bevor die ursprünglichen Dateien verschoben werden."
+        ]
+      ],
+      [
+        "p",
+        "Die Kopierroutine behandelt FX_AUDIO und darin geführte Medien sowie rekursiv Audio-Playlists. Sie ist kein pauschaler Sammler aller beliebigen Dateireferenzen. Insbesondere externe Skriptziele, weitere verschachtelte Strukturen und externe Ressourcen separat prüfen. Bei bereits vorhandenen Zieldateien wertet die Routine gleichen Namen und gleiche Dateigröße als vorhandene Datei; sie führt keinen Inhaltsvergleich per Prüfsumme durch. Ein frischer Exportordner vermeidet diese Mehrdeutigkeit."
+      ],
+      [
+        "h",
+        "Vorlagen und lokale Einstellungen"
+      ],
+      [
+        "p",
+        "Templates sind eine eigene Sammlung mit eigenen Lade- und Speicheraktionen. Nach Änderungen Save Templates verwenden. Projektdatei, Vorlagensammlung und Rechnerkonfiguration sind unterschiedliche Datenbestände. Die Übertragung einer .srp ersetzt daher nicht die Einrichtung der Audio- und DMX-Geräte am Zielrechner."
+      ],
+      [
+        "p",
+        "Empfohlene Ablage: je Produktion ein Projektordner, darin Medien und datierte Sicherungskopien. Aussagekräftige FX-Namen erleichtern spätere Skripte; Namen und IDs nach Erstellung von Verknüpfungen möglichst stabil halten."
+      ]
+    ]
+  },
+  {
+    "title": "FX-Eigenschaften und Zeitverhalten",
+    "source": "fx/fxitem.cpp; fx/fxaudioitem.cpp; fx/fxseqitem.cpp; gui/fxitempropertywidget.ui; docs/help.txt",
+    "blocks": [
+      [
+        "table",
+        [
+          [
+            "Feld",
+            "Bedeutung und Anwendung"
+          ],
+          [
+            "Name / Id",
+            "Lesbarer Name und numerische Referenz. Skripte und Verknüpfungen können diese zur Zielauswahl verwenden."
+          ],
+          [
+            "Key",
+            "Tastenzuweisung zum Auslösen des FX im Ausführungsbetrieb."
+          ],
+          [
+            "Pre Delay / Post Delay",
+            "Verzögerungen im Ablauf. Negative Sonderwerte sind keine gewöhnlichen Zeitangaben."
+          ],
+          [
+            "Fade In / Fade Out",
+            "Vorgaben für Ein- und Ausblendung, soweit der betreffende FX-Typ und der aufrufende Befehl sie verwenden."
+          ],
+          [
+            "Hold Time",
+            "Halteverhalten innerhalb von Abläufen. -1 hat bei der Weiterschaltung eine besondere Bedeutung."
+          ],
+          [
+            "Move",
+            "Eigene Zeitspalte für Bewegungs-/Kanalübergänge; Wirkung abhängig von Lichtkanaltyp und ausführendem Ablauf."
+          ],
+          [
+            "Hooked to / Universe / Channel",
+            "Verknüpfung zu einem Eingangsuniversum und einem Eingangs-DMX-Kanal."
+          ],
+          [
+            "Edit once",
+            "Gezielte Einzelbearbeitung eines FX; beeinflusst die normale Tastatursteuerung."
+          ]
+        ]
+      ],
+      [
+        "h",
+        "Sonderwerte für Sequenzbetrieb"
+      ],
+      [
+        "p",
+        "Die mitgelieferte Hilfe beschreibt zwei wichtige Fälle: PreDelay = -1 und eine gewünschte Pause in PostDelay ermöglichen automatisches Weitergehen nach „Start next FX“. Hold Time = -1 verhindert, dass der aktuelle FX allein durch den nächsten Weiterschaltvorgang beendet wird. Diese Einstellungen in einer kurzen Testsequenz erproben, bevor sie auf einen langen Ablauf übertragen werden."
+      ],
+      [
+        "h",
+        "Audio- und Videoeigenschaften"
+      ],
+      [
+        "p",
+        "Audio-FX haben Initial Volume, Panning, LoopTimes, Wiedergabeslot, InitialSeekPos und StopAtSeekPos. Im Editor entsprechen dem unter anderem Initial Volume, Pan, Loops, Slot, Start at und Stop at. „Set to current“ übernimmt den aktuellen Pegel als Ausgangswert. Fade- und Schnittmarken zusammen prüfen: Eine früh gesetzte Stoppmarke kann den hörbaren Ablauf verkürzen."
+      ],
+      [
+        "p",
+        "An Start und Stopp können weitere Aktionen angehängt werden: keine Aktion, alles Audio ausblenden, alles Audio stoppen, Video stoppen/schwarz, FX starten, Sequenzen und Skripte stoppen oder Masterlautstärke setzen. Diese Aktionen wirken über den einzelnen Medien-FX hinaus. Bei Video legt Black at End das gewünschte Endverhalten fest."
+      ],
+      [
+        "h",
+        "Referenzen pflegen"
+      ],
+      [
+        "p",
+        "Eindeutige Namen wie „Akt1_Regen“ oder „Licht_Saal“ sind einfacher zu warten als rein numerische Namen. Für numerische Namen in Skripten ausdrücklich „name“ verwenden. Nach Änderungen an IDs alle betroffenen Skripte und verknüpften Timeline-Elemente kontrollieren."
+      ]
+    ]
+  },
+  {
+    "title": "Audiowiedergabe und Backends",
+    "source": "system/audiocontrol.cpp; system/audioslot.cpp; system/audiooutput/audioplayer.cpp; gui/setupwidget.cpp/.ui; gui/stagerunnermainwin.cpp",
+    "blocks": [
+      [
+        "p",
+        "StageRunner stellt vier Audioslots bereit. Mehrere Effekte können über verschiedene Slots gleichzeitig ausgegeben werden. Die Auswahl des Slots und des Geräts bestimmt, wo ein Effekt hörbar wird. Ein Slot ist keine physische Lautsprecherbuchse: Im Mehrkanalmodus kann ein einzelner Slot vier Audiokanäle ausgeben."
+      ],
+      [
+        "table",
+        [
+          [
+            "Audio-Modus",
+            "Einordnung"
+          ],
+          [
+            "Default Audio output mode",
+            "Lässt StageRunner den vorgesehenen Standardmodus auswählen."
+          ],
+          [
+            "Audio mode: I/O Device",
+            "Eigener dekodierender Audiopfad auf Qt-Basis."
+          ],
+          [
+            "Audio mode: I/O Device (4 channels)",
+            "Vierkanalpfad für Front links/rechts und Surround links/rechts."
+          ],
+          [
+            "Audio mode: Mediaplayer",
+            "Qt-MediaPlayer-Backend; im Build vor allem für Qt 5 vorgesehen."
+          ],
+          [
+            "Audio mode: Use SDL2",
+            "Optionales SDL2/SDL2_mixer-Backend, wenn beim Build eingebunden."
+          ]
+        ]
+      ],
+      [
+        "h",
+        "Geräte und Slots"
+      ],
+      [
+        "p",
+        "In Setup → Audio pro Slot ein Ausgabegerät wählen. Die Implementierung unterstützt außerdem alternative Gerätezuordnungen. „system default“ folgt der Systemauswahl. Gerätenamen können nach einem Rechnerwechsel oder einer Änderung der Audiokonfiguration abweichen; die gespeicherte Zuordnung ist dann zu überprüfen."
+      ],
+      [
+        "p",
+        "Die Konfiguration enthält einen Standard-Slot für Audio-Playlists, Schutz gegen Doppelstart und eine Reaktivierungszeit. Diese Optionen sind nützlich, wenn ein Tastendruck oder ein externes Signal versehentlich mehrfach ausgelöst wird. Sie ersetzen nicht die Prüfung, ob eine Sequenz absichtlich gleichzeitig mehrere Effekte starten soll."
+      ],
+      [
+        "h",
+        "Pegel, Panorama und Anzeige"
+      ],
+      [
+        "p",
+        "Initial Volume legt den Ausgangspegel eines FX fest. Die Slotsteuerung verändert den laufenden Pegel; Fades führen ihn über eine Zeitspanne zum Ziel. Panorama verschiebt die Links-/Rechtsbalance. Im Vierkanalpfad wirkt dieselbe Balance auf Front- und Surroundpaar. Die Konfiguration bietet logarithmische Lautstärkeregler sowie eine Auswahl sichtbarer Lautstärkeregler und FFT-Anzeigen je Slot."
+      ],
+      [
+        "p",
+        "Pegelanzeigen und FFT sind Hilfsmittel zur Kontrolle. Eine sichtbare Anzeige beweist noch keine korrekte physische Lautsprecherzuordnung. Eine externe Stummschaltung, ein falsches Geräteprofil oder eine falsch verkabelte Buchse bleibt am Zielsystem zu prüfen."
+      ],
+      [
+        "h",
+        "Moduswechsel"
+      ],
+      [
+        "p",
+        "Beim Wechsel des Audio-Modus werden MediaPlayer-Instanzen neu erstellt. Setup enthält außerdem „Restart Audio and Video Slots“. Solche Änderungen zwischen Proben durchführen und danach die vorgesehenen Start-, Pause-, Stopp- und Fade-Vorgänge erneut testen."
+      ]
+    ]
+  },
+  {
+    "title": "Mehrkanal-Audio und Puffer",
+    "source": "docs/multichannel-audio.md; system/audiooutput/multichannelaudiobackend{,6}.cpp; system/audiooutput/multichannelaudiodevice{,6}.cpp; system/audiooutput/audiobuffersettings.h",
+    "blocks": [
+      [
+        "h",
+        "Vier Ausgänge aus unterschiedlichen Quellen"
+      ],
+      [
+        "table",
+        [
+          [
+            "Dekodierte Quelle",
+            "Ausgabe im Vierkanalmodus"
+          ],
+          [
+            "Mono",
+            "Gleiches Signal vorne links und rechts; Surround bleibt still."
+          ],
+          [
+            "Stereo",
+            "Vorne links/rechts; Surround bleibt still."
+          ],
+          [
+            "Quad",
+            "Front links/rechts und Surround links/rechts."
+          ],
+          [
+            "Standard-5.1",
+            "Front- und Surroundpaar; Center und LFE werden verworfen, nicht zugemischt."
+          ]
+        ]
+      ],
+      [
+        "p",
+        "Ein 5.1-Titel mit Sprache ausschließlich im Center verliert diese Sprache im Vierkanalmodus. Das ist die implementierte Kanalwahl und kein vollständiger 5.1-Downmix. Für die Bühne passende Medien vorbereiten und die vier Ausgänge mit einzeln angesagten Kanälen prüfen."
+      ],
+      [
+        "p",
+        "Quad- und 5.1-Dateien aktivieren vier Pegelbalken des Slots; Mono/Stereo zeigen zwei. Entscheidend ist die dekodierte Kanalzahl, nicht eine gerade stille Surroundpassage. Nach Stopp bleibt die zuletzt verwendete Balkenzahl erhalten. Die FFT betrachtet weiterhin das Frontpaar."
+      ],
+      [
+        "h",
+        "Formatgrenzen"
+      ],
+      [
+        "p",
+        "Die Quellabtastrate bleibt erhalten. Der Pfad resampelt nicht und verlangt ein Gerät, das vierkanaliges vorzeichenbehaftetes 16-Bit-PCM mit dieser Rate unterstützt. Ein nicht unterstütztes Format führt zu einem protokollierten Wiedergabefehler; es gibt keinen automatischen Stereo-Rückfall. Dekodierte Daten bleiben für Sprünge und Schleifen im Speicher; die Implementierung begrenzt den Puffer konservativ auf 2 GB."
+      ],
+      [
+        "p",
+        "Qt 6 verwendet vorhandene Lautsprecherpositionsdaten und akzeptiert ein vollständiges Rück- oder Seitenpaar. Qt 5 muss weitgehend von der üblichen Kanalreihenfolge ausgehen. WAV-Kanalmasken werden geprüft; bekannte inkompatible Layouts werden abgewiesen. „4.0“ mit Center und Back-Center ist nicht dasselbe wie Quad."
+      ],
+      [
+        "h",
+        "Audiopuffer"
+      ],
+      [
+        "p",
+        "Audio buffer size (ms) wird als ganze Zahl von 1 bis 1000 ms eingestellt; der Standard ist 100 ms. Werte unter 40 ms werden als Hinweis auf ein erhöhtes Aussetzerrisiko markiert. Der Wert gilt beim nächsten Wiedergabestart. Kleine Puffer verkürzen die Pufferzeit, größere können bei Lastspitzen stabiler sein."
+      ],
+      [
+        "p",
+        "Die Bytezahl wird aus tatsächlicher Kanalzahl und Abtastrate berechnet. Qt 5/PulseAudio rundet im Mehrkanalpfad auf vollständige 20-ms-Perioden mit mindestens zwei Perioden. Qt 6 richtet an vollständigen Frames aus. Der tatsächlich verwendete Wert kann daher von der Anfrage abweichen. Alte Byte-Einstellungen werden migriert; früher ignorierte Werte unter 16.384 Byte werden zu 100 ms."
+      ],
+      [
+        "p",
+        "Level meter offset korrigiert im I/O-Device-Pfad nur die Anzeige zusätzlich zur automatischen Pufferkompensation: positive Werte später, negative früher. Er verändert weder den Ton noch die FFT und wirkt beim nächsten Start."
+      ]
+    ]
+  },
+  {
+    "title": "Video und Projektionsausgabe",
+    "source": "gui/videostatuswidget.cpp/.ui; gui/setupwidget.cpp/.ui; system/videoplayer.cpp; system/videoplayer6.cpp; system/videocontrol.cpp; fx/fxaudioitem.cpp",
+    "blocks": [
+      [
+        "p",
+        "Videowiedergabe ergänzt den Showablauf um Bildausgabe und gegebenenfalls Videoton. Die Medienverarbeitung hängt vom verwendeten Qt-Build, den verfügbaren Codecs und dem Betriebssystem ab. Eine auf einem Rechner funktionierende Datei ist deshalb vor der Aufführung am Projektionsrechner zu testen."
+      ],
+      [
+        "h",
+        "Videofenster einrichten"
+      ],
+      [
+        "list",
+        [
+          "Den zweiten Bildschirm oder Projektor im Betriebssystem einrichten und seine Position kontrollieren.",
+          "Unter Setup → Video bei Bedarf „Always open video window on 2nd desktop, if it exists“ wählen.",
+          "Falls erforderlich die erzwungene Fenstergröße mit X und Y einstellen. Das Bild auf Ränder, Skalierung und sichtbaren Desktop prüfen.",
+          "Ein kurzes Video starten und Ton, Bild, Ende und Schwarzschaltung kontrollieren."
+        ]
+      ],
+      [
+        "p",
+        "Die Konfiguration enthält unter Qt 6 „Video audio output“. Diese Gerätewahl gilt für alle Videos ab der nächsten Wiedergabe. Unter Qt 5 weist die Oberfläche darauf hin, dass diese Auswahl dort nicht verfügbar ist. Sie ist von den Ausgabegeräten der vier Audioslots zu unterscheiden."
+      ],
+      [
+        "h",
+        "Ende und Schwarz"
+      ],
+      [
+        "p",
+        "Black at End steuert das Ende eines Video-FX. Das Schließen des Videofensters ist als eigene Aktion vorhanden. „BLACK video“ ist eine Skriptaktion zur Schwarzschaltung; eine optionale Fade-Zeit kann mitgegeben werden. Die tatsächliche Projektion sollte für beide Fälle getestet werden: reguläres Dateiende und manuell ausgelöster Abbruch."
+      ],
+      [
+        "h",
+        "Praxisprüfung"
+      ],
+      [
+        "p",
+        "Für eine zuverlässige Show eine lokale Medienkopie verwenden und vor Beginn an der kritischen Stelle des Videos prüfen: Bild erscheint auf dem richtigen Bildschirm, der Ton kommt aus dem richtigen Gerät, das Ende verhält sich wie vorgesehen und ein erneuter Start funktioniert. Bei schwarzem Bild zuerst Fensterposition, Dateipfad, Codecunterstützung und Logmeldungen prüfen."
+      ]
+    ]
+  },
+  {
+    "title": "DMX, Szenen und Gerätelayouts",
+    "source": "config.h; gui/scenedeskwidget.cpp; gui/universeeditorwidget.cpp/.ui; system/dmx/fixture.cpp; system/lightcontrol.cpp; gui/setupwidget.cpp",
+    "blocks": [
+      [
+        "p",
+        "Ein DMX-Universum umfasst bis zu 512 Adressen. StageRunner verwaltet vier Universen. Die logische Nummer muss sowohl beim Szeneninhalt als auch beim Plugin-Mapping stimmen. Eine passende Adresse in Universum 1 erreicht kein Gerät, wenn dessen Interface ausschließlich Universum 2 ausgibt."
+      ],
+      [
+        "h",
+        "DMX-Ausgabe einrichten"
+      ],
+      [
+        "list",
+        [
+          "Unter Setup → DMX das Plugin auswählen. Configure plugin öffnet dessen gerätespezifische Einstellungen.",
+          "Mit Update Lines die verfügbaren Leitungen aktualisieren. Ausgangs- und Eingangsleitungen dem gewünschten DMX Universe zuordnen.",
+          "Zuordnungen über Save Line Config sichern. Nach Änderungen bei Bedarf „Initialize plugins (DMX)“ verwenden.",
+          "Einen einzelnen Kanal ausgeben und im DMX Output beziehungsweise Virtual DMX Output kontrollieren. Anschließend das reale Gerät prüfen."
+        ]
+      ],
+      [
+        "h",
+        "Szenen bearbeiten"
+      ],
+      [
+        "p",
+        "Eine Szene speichert Lichtkanäle und deren Werte. Im Szenenpanel können Kanäle benannt, DMX-Werte gesetzt, hinzugefügt, ausgeblendet oder gelöscht werden. „Show hidden channels“ macht ausgeblendete Kanäle wieder sichtbar. Ausblenden und Löschen sind unterschiedliche Bearbeitungsaktionen."
+      ],
+      [
+        "p",
+        "Das Kontextmenü bietet Set channel DMX type sowie Remap DMX address for selected channels. Der Typ beschreibt die Bedeutung eines Kanals, etwa Intensität oder eine Gerätefunktion; die Adresse bestimmt seinen Ausgangsort. Bei einer Umadressierung die Gerätebelegung auf Überschneidungen prüfen."
+      ],
+      [
+        "h",
+        "Gerätelayout"
+      ],
+      [
+        "p",
+        "Der Universe Layout Editor verwaltet Gerätezuordnungen. Die Oberfläche enthält Device Type, Short Ident, DMX, Channel Mode und Description. Ein Gerät wird über Select Device/Add Device ergänzt; Remove Device entfernt es aus dem Layout. Save Layout/Load Layout verwalten das Layout; Create Template Scene erzeugt eine entsprechende Vorlage."
+      ],
+      [
+        "p",
+        "Short Ident wird unter anderem vom Skriptbefehl FIX benutzt. Die im Layout gewählte Betriebsart muss dem DMX-Modus am Gerät entsprechen. Gleicher Gerätetyp mit anderer Kanalanzahl kann zu einer anderen Kanalbedeutung führen."
+      ],
+      [
+        "h",
+        "Standarduniversen und statische Szenen"
+      ],
+      [
+        "p",
+        "„Init default universe(s)“ wendet die Layout-Szenen an. Setup kann diese Initialisierung beim Programmstart aktivieren und Universumvorlagen zur Vorlagenliste hinzufügen. Daneben existieren vier unsichtbare statische Szenen pro Universum für direkte Skriptänderungen mit DMX und FIX. Diese sind von benannten FX-Szenen in der Liste zu unterscheiden."
+      ]
+    ]
+  },
+  {
+    "title": "Plugins, externe Eingänge und Monitoring",
+    "source": "plugins/plugins.pro; appcontrol/ioplugincentral.cpp; appcontrol/pluginmapping.cpp; gui/setupwidget.cpp; gui/stagerunnermainwin.cpp",
+    "blocks": [
+      [
+        "table",
+        [
+          [
+            "Plugin im Projekt",
+            "Status und Zweck"
+          ],
+          [
+            "Art-Net",
+            "Im normalen Plugin-Unterprojekt enthalten; netzwerkbasierte DMX-Anbindung."
+          ],
+          [
+            "YADI",
+            "Im normalen Plugin-Unterprojekt enthalten; DMX-Interface mit gerätespezifischen Merge-Funktionen."
+          ],
+          [
+            "HID",
+            "Im normalen Plugin-Unterprojekt enthalten; unterstützte HID-Geräte."
+          ],
+          [
+            "DMX USB",
+            "Im normalen Plugin-Unterprojekt enthalten; mehrere USB-DMX-Implementierungen im Quellbaum."
+          ],
+          [
+            "MIDI",
+            "Quellcode vorhanden, aber in plugins.pro auskommentiert. In einem Standardbuild daher nicht als verfügbar voraussetzen."
+          ],
+          [
+            "enttecdmxusb",
+            "Älteres separates Plugin im Quellbaum; im übergeordneten Projekt durch dmxusb ersetzt."
+          ]
+        ]
+      ],
+      [
+        "p",
+        "„Im Build enthalten“ bedeutet nicht, dass jedes Gerät ohne Treiber, Rechte oder weitere Bibliotheken sofort funktioniert. Die tatsächliche Liste in Setup zeigt die geladenen Plugins und verfügbaren Leitungen. Gerätespezifische Einstellungen bleiben in den jeweiligen Konfigurationsdialogen."
+      ],
+      [
+        "h",
+        "Eingangszuordnung"
+      ],
+      [
+        "p",
+        "Auto Input Assign Mode dient zum Zuordnen externer Eingänge. Im FX-Editor sind Universe und Channel unter Hooked to sichtbar. Die Audio-Einstellungen erlauben außerdem, die Lautstärke jedes Slots an einen DMX-Eingangskanal zu binden. Damit kann beispielsweise ein Lichtpult den Audiopegel beeinflussen."
+      ],
+      [
+        "p",
+        "Nach dem Zuweisen den Eingangsmodus wieder bewusst verlassen und einen einzelnen Regler beziehungsweise Auslöser testen. Bei unerwarteten Lautstärkeänderungen die Slot-DMX-Zuordnung und bei unerwarteten FX-Starts die Hooked-to-Zuweisung kontrollieren."
+      ],
+      [
+        "h",
+        "Monitore"
+      ],
+      [
+        "p",
+        "DMX Input und DMX Output öffnen Monitorfenster, soweit ein passendes Universum erkannt wird. Fehlt es, erscheint eine entsprechende Meldung. Virtual DMX Output zeigt die virtuelle Ausgabe für Universum 1. Diese Ansicht hilft, einen Fehler in Szenenwerten von einem Fehler zwischen Rechner und realem Interface zu unterscheiden."
+      ],
+      [
+        "p",
+        "Bei YADI entscheidet der Merge-Modus, ob das externe Pult, der Rechner oder beide zum Ausgang beitragen. HTP nimmt kanalweise den höheren Eingangswert. Dadurch kann ein noch aktiver Pultfader ein vollständiges Abdunkeln vom Rechner aus verhindern."
+      ]
+    ]
+  },
+  {
+    "title": "Sequenzen und Audio-Playlists",
+    "source": "fx/fxseqitem.cpp; fx/fxplaylistitem.cpp; gui/sequencecontrolwidget.cpp; gui/fxplaylistwidget.cpp; docs/help.txt",
+    "blocks": [
+      [
+        "h",
+        "Den passenden Ablauf wählen"
+      ],
+      [
+        "p",
+        "Eine Sequenz ordnet FX zu einem schrittweisen Ablauf. Eine Audio-Playlist bündelt Audiotitel. Eine Timeline ordnet Aktionen auf einer Zeitachse. Ein Skript formuliert Befehle und Wartezeiten. Für eine Show dürfen diese Werkzeuge kombiniert werden; dabei sollte klar sein, welcher Ablauf den nächsten Schritt auslöst."
+      ],
+      [
+        "h",
+        "Sequenz aufbauen"
+      ],
+      [
+        "list",
+        [
+          "Im Kontextmenü der FX-Liste New Sequence wählen und einen eindeutigen Namen vergeben.",
+          "Das Sequenzpanel öffnen und die vorgesehenen FX in der gewünschten Reihenfolge zuordnen.",
+          "Die Zeitspalten sichtbar machen und Fade-, Hold-, PreDelay- und PostDelay-Werte prüfen.",
+          "Festlegen, ob die Sequenz automatisch weiterlaufen, wiederholen oder eine zufällige Reihenfolge verwenden soll. Diese Eigenschaften sind im Sequenzmodell vorhanden.",
+          "Mit Sequence Control jeden Übergang testen; anschließend den kompletten Ablauf ohne Bearbeitung durchspielen."
+        ]
+      ],
+      [
+        "p",
+        "Sequenzen besitzen Optionen „STOP other on start“ und „BLACK on start“. Sie beeinflussen beim Start andere Abläufe beziehungsweise deren Lichtzustand. Diese Optionen bewusst setzen, wenn mehrere Sequenzen parallel vorgesehen sind. Ein Stoppen der Ablaufsteuerung ist nicht in jedem Fall dasselbe wie das Rücksetzen aller bereits gestarteten Ausgaben."
+      ],
+      [
+        "h",
+        "Audio-Playlist"
+      ],
+      [
+        "p",
+        "New Audio Playlist erzeugt eine Sammlung von Audiotiteln. Das Playlistpanel dient der Bearbeitung. Ein eigener Standard-Slot für Playlists ist in Setup → Audio konfigurierbar. Vor einem Einsatz parallel zu Geräusch-FX prüfen, ob beide denselben Slot benötigen."
+      ],
+      [
+        "h",
+        "Weitergehen und Halten"
+      ],
+      [
+        "p",
+        "Im passenden Ausführungsfokus lösen Pfeil rechts und Pfeil links den nächsten beziehungsweise vorherigen FX aus. Für automatische Übergänge und weiterlaufende Effekte gelten die Sonderwerte aus Kapitel 5. In einer Probe besonders die Kombination aus manueller Weiterschaltung und automatisch gestarteten Folgeschritten prüfen, damit ein Cue nicht doppelt ausgelöst wird."
+      ]
+    ]
+  },
+  {
+    "title": "Timeline und Automationskurven",
+    "source": "widgets/fxtimelineeditwidget.cpp; mods/timeline/timelinewidget.cpp; fx/exttimelineitem.cpp; fx/fxtimelineitem.cpp; fx/timelineexecuter.cpp",
+    "blocks": [
+      [
+        "p",
+        "Eine Timeline legt FX und Befehle auf einer Zeitachse ab. Tracks trennen die Inhalte; Kurvenspuren können Lautstärke und Panorama automatisieren. Die Timeline eignet sich für fest geplante zeitliche Beziehungen, beispielsweise einen Toneffekt mit passender Lichtszene."
+      ],
+      [
+        "h",
+        "Timeline anlegen und bearbeiten"
+      ],
+      [
+        "list",
+        [
+          "New Timeline in der FX-Liste wählen und das zugehörige Panel öffnen.",
+          "Im Track-Kontextmenü Add new timeline track verwenden. Über Add new Item ein Element ergänzen und über Link to Fx mit einer FX-ID verbinden.",
+          "Position und Dauer auf der Zeitachse anpassen. Elementbeschriftung und bei geeigneten Elementen Edit fadeIN time/Edit fadeOut time setzen.",
+          "Bei Bedarf eine Lautstärke- oder Panoramakurve mit Add audio vol envelope track beziehungsweise Add audio pan envelope track ergänzen.",
+          "Die Timeline ab Start testen und kontrollieren, dass die referenzierten FX existieren und ihre eigenen Start-/Stoppwerte zum Ablauf passen."
+        ]
+      ],
+      [
+        "h",
+        "Unterstützte Verknüpfungen"
+      ],
+      [
+        "p",
+        "Der vorliegende Verknüpfungscode unterstützt direkt Szenen, Audio-FX und Skript-FX. Weitere Typbezeichner sind intern vorhanden, werden aber von dieser Verknüpfungsroutine nicht automatisch unterstützt. Für nicht unterstützte Typen zeigt das Programm eine Meldung. Eine vorhandene Aufzählung im Quellcode ist daher keine Zusage über eine fertige Bedienfunktion."
+      ],
+      [
+        "p",
+        "Elemente können außerdem mit PAUSE oder einem Skriptbefehl verbunden werden, soweit das jeweilige Kontextmenü diese Aktionen anbietet. Ein Audio-FX lässt sich über „Convert into Fx Timeline with Volume envelope“ in eine Timeline mit Lautstärkehüllkurve überführen."
+      ],
+      [
+        "h",
+        "Tracks und Länge"
+      ],
+      [
+        "p",
+        "Das Track-Kontextmenü enthält Höhenänderung, Hintergrundfarbe, Löschen, Abtrennen einer überlagerten Kurve und „Trim timeline length to cursor pos“. Beim Verknüpfen kann ein Element die Gesamtlänge erweitern, wenn es über das bisherige Ende hinausragt. Nach Kürzungen darauf achten, dass das gewünschte Ende aller Ausgaben weiterhin erreicht wird."
+      ],
+      [
+        "h",
+        "Stoppverhalten"
+      ],
+      [
+        "p",
+        "BLACK timelines stoppt die Verarbeitung der Timelines. Die Fade-Zeit dieses Befehls gilt nicht für die Timeline-Verarbeitung. Bereits gestartete Ausgabezustände sollten über die entsprechenden Audio-, Video- oder Lichtbefehle gezielt beendet werden. BLACK all umfasst Licht, Video und Timelines; es ist kein Ersatz für FADEVOL stopaudio."
+      ]
+    ]
+  },
+  {
+    "title": "FxScript: Grundlagen und Ablaufbefehle",
+    "source": "fx/fxscripttools.cpp; fx/scriptexecuter.cpp; gui/fxscriptwidget.cpp; tool/qtstatictools.cpp",
+    "blocks": [
+      [
+        "p",
+        "Ein Skript-FX enthält zeilenweise Befehle. New Script erstellt ihn; das Skriptpanel dient zur Bearbeitung. Die folgenden Beispiele verwenden einfache eindeutige Namen ohne Leerzeichen und explizite Zeiteinheiten. Die genannten FX müssen im Projekt existieren. Kommentare beginnen mit #; für gut nachvollziehbare Schleifen Kommentare und Leerzeilen bei der Zeilenzählung besonders beachten."
+      ],
+      [
+        "p",
+        "Befehlswörter in ausführbaren Skripten klein schreiben, wie in den Beispielen. Die Großschreibung in den Referenztabellen dient der Lesbarkeit; die Schlüsselworttabelle des Parsers enthält Kleinbuchstaben. Für Kommentare eigene Zeilen verwenden. Intern werden Skriptzeilen durch Semikola getrennt. Eine vorangestellte Zeitangabe wird als absolute Ausführungszeit interpretiert; für einfache Abläufe sind WAIT-Zeilen leichter nachvollziehbar."
+      ],
+      [
+        "h",
+        "Zielauswahl und Zeiten"
+      ],
+      [
+        "p",
+        "Ein Ziel kann über „id 5“, „name Akt1_Regen“ oder verkürzt angegeben werden. Ohne Kennwort wird eine Zahl als ID interpretiert, sonst als Name. „text“ ist ein weiterer Namensselektor im Parser. Die Namenssuche unterstützt Sternchen am Anfang, am Ende oder an beiden Enden, beispielsweise Licht_*, *_Ende und *Regen*. Dies kann mehrere FX treffen."
+      ],
+      [
+        "p",
+        "Zeitangaben wie 500ms und 2s sind gut lesbar und eindeutig. Ein Fade startet einen zeitlichen Übergang; er ersetzt kein WAIT, wenn der nächste Befehl erst nach dem Übergang beginnen soll. Für reproduzierbare Skripte Fade-Zeiten explizit angeben, statt sich auf historische Beschreibungen von Vorgabewerten zu verlassen."
+      ],
+      [
+        "table",
+        [
+          [
+            "Befehl",
+            "Wirkung"
+          ],
+          [
+            "START ziel",
+            "Startet den ausgewählten FX; erlaubte Zusatzparameter hängen vom Zieltyp ab."
+          ],
+          [
+            "STOP ziel",
+            "Stoppt den Ziel-FX, sofern dessen Stopaktion unterstützt wird. Zusätzliche Parameter werden beanstandet."
+          ],
+          [
+            "WAIT zeit",
+            "Wartet die angegebene Zeit bis zur weiteren Skriptverarbeitung."
+          ],
+          [
+            "PAUSE",
+            "Pausiert das Skript. Erneutes Starten setzt es fort."
+          ],
+          [
+            "LOOP [zeile] [anzahl]",
+            "Ohne Parameter Endlosschleife ab Anfang; mit Zeile Sprung dorthin; mit Anzahl begrenzte Wiederholung."
+          ],
+          [
+            "MODE optionen",
+            "breakoncancel, disablemultistart und enablemultistart steuern Abbruch-/Mehrfachstartverhalten."
+          ]
+        ]
+      ],
+      [
+        "h",
+        "Beispiel: zwei Cues"
+      ],
+      [
+        "code",
+        "start name Akt1_Regen\nwait 5s\nstart name Licht_Fenster\npause\nstop name Akt1_Regen"
+      ],
+      [
+        "p",
+        "Voraussetzung: Die beiden benannten FX sind vorhanden. Nach fünf Sekunden startet das Licht. PAUSE wartet auf erneutes Starten des Skripts; danach wird der Regen gestoppt."
+      ],
+      [
+        "h",
+        "Schleifen und Mehrfachstart"
+      ],
+      [
+        "code",
+        "start name Glocke\nwait 2s\nloop 1 3"
+      ],
+      [
+        "p",
+        "Dieses dreizeilige Beispiel durchläuft den Block insgesamt dreimal. LOOP zählt das Erreichen der LOOP-Zeile. Die Zielzeile ist 1-basiert. Endlosschleifen sollten eine Wartezeit enthalten. MODE disablemultistart verhindert mehrere gleichzeitig laufende Instanzen dieses Skripts; enablemultistart erlaubt sie. breakoncancel verlangt ein unmittelbares Abbrechen der Skriptbefehle beim Stoppen."
+      ]
+    ]
+  },
+  {
+    "title": "FxScript: Licht, Ton und Geräte",
+    "source": "fx/scriptexecuter.cpp (executeFadeIn, executeFadeOut, executeDMX, executeFix, executeBlack, executeFadeVolume, executeDefault, executeGrabScene, executeYadiDMXMergeMode)",
+    "blocks": [
+      [
+        "table",
+        [
+          [
+            "Syntax",
+            "Bedeutung"
+          ],
+          [
+            "FADEIN ziel [zeit]",
+            "Blendet eine Szene über eine skripteigene temporäre Kopie ein."
+          ],
+          [
+            "FADEOUT ziel [all] [zeit]",
+            "Blendet eigene temporäre Szenenkopien aus. „all“ nach dem Ziel erweitert auf weitere Kopien und Original. Audio-FX werden ebenfalls behandelt."
+          ],
+          [
+            "BLACK video|scene|light|timelines|all [zeit]",
+            "Video schwarz, Licht ausblenden oder Timelines stoppen. „all“ umfasst diese drei Bereiche, nicht alles Audio."
+          ],
+          [
+            "FADEVOL slot nummer wert [zeit]",
+            "Slot 1 bis 4 auf einen absoluten Pegel 0 bis 100 oder Prozentwert führen. Das Wort slot ist erforderlich."
+          ],
+          [
+            "FADEVOL stopaudio [zeit]",
+            "Alle Audioeffekte stoppen oder bei positiver Zeit ausblenden."
+          ],
+          [
+            "DEFAULT universe nummer",
+            "Standarduniversum für folgende direkte DMX-/Fixture-Befehle; uni ist ein Alias."
+          ],
+          [
+            "DEFAULT staticscene nummer",
+            "Statische Szene 1 bis 4 auswählen."
+          ],
+          [
+            "DEFAULT fadetime zeit",
+            "Standard-Fadezeit für den entsprechenden direkten DMX-Pfad."
+          ],
+          [
+            "DMX [universum::][szene:]kanal wert [zeit]",
+            "Wert eines Kanals in einer unsichtbaren statischen Szene ändern."
+          ],
+          [
+            "FIX [universum:]kurzkennung r wert g wert b wert w wert",
+            "Vorhandene RGBW-Kanaltypen eines Fixtures ansprechen. Nicht benötigte Farbangaben weglassen."
+          ],
+          [
+            "GRAPSCENE in|out ziel",
+            "Aktuellen DMX-Ein- oder Ausgang in eine vorhandene Szene übernehmen. Die Schreibweise GRAPSCENE ist beabsichtigt."
+          ],
+          [
+            "DMXMERGE eingang htp|dmxin|usb",
+            "Merge-Modus eines geeigneten YADI-Interfaces umstellen."
+          ]
+        ]
+      ],
+      [
+        "h",
+        "Wichtige Unterschiede zur alten Hilfe"
+      ],
+      [
+        "p",
+        "FADEVOL 1 70 ist im vorliegenden Parser keine gültige Kurzform; FADEVOL slot 1 70 verwenden. FADEOUT all ist kein allgemeiner Alles-aus-Befehl: zuerst ein Ziel angeben, zum Beispiel „fadeout name Licht_Fenster all 2s“. Für alle Lichtausgaben ist BLACK light die klarere Aktion."
+      ],
+      [
+        "p",
+        "Bei FADEOUT auf Audio führt eine positive Zeit zum Ausblenden, ohne positive Zeit zum Stoppen. FIX verwendet im vorliegenden Code fest 2000 ms Fadezeit; DEFAULT fadetime ist dafür kein frei wirksamer Ersatz. FIX ist auf die implementierten Farbattribute r, g, b und w beschränkt."
+      ],
+      [
+        "h",
+        "Beispiel: direkte Kanalsteuerung"
+      ],
+      [
+        "code",
+        "default universe 1\ndefault staticscene 1\ndmx 1 128 2s\nwait 2s\ndmx 1::1:1 0 1s"
+      ],
+      [
+        "p",
+        "Das Beispiel setzt DMX-Adresse 1 zunächst auf 128 und führt sie anschließend auf 0. Zulässige Adressen liegen bei 1 bis 512, Rohwerte bei 0 bis 255; Universum und statische Szene jeweils bei 1 bis 4."
+      ],
+      [
+        "h",
+        "Beispiel: Ton und Licht gezielt beenden"
+      ],
+      [
+        "code",
+        "fadevol stopaudio 2s\nblack light 2s\nblack video 2s\nblack timelines"
+      ],
+      [
+        "p",
+        "Diese Befehle behandeln die Ausgabebereiche ausdrücklich. Sie sind keine zugesicherte globale Stopproutine für sämtliche noch laufenden Skripte und Sequenzen. Solche Abläufe ebenfalls stoppen, wenn sie später erneut Ausgaben starten könnten."
+      ],
+      [
+        "h",
+        "YADI und Lichtpult"
+      ],
+      [
+        "p",
+        "htp führt den höheren Kanalwert zum Ausgang; dmxin gibt dem DMX-Eingang den Ausgang und deaktiviert die USB-Ausgabe; usb verwendet den Rechnerausgang bei deaktiviertem DMX-Eingang. GRAPSCENE benötigt eine bereits existierende Zielszene. Bei einer Übergabe vom Pult zum Rechner erst den Zustand übernehmen, dann den Merge-Modus ändern und am Ende den vorgesehenen Modus wiederherstellen."
+      ]
+    ]
+  },
+  {
+    "title": "Fernsteuerung und Tastaturreferenz",
+    "source": "system/netserver.cpp; config.h; appcontrol/appcentral.cpp; fx/scriptexecuter.cpp; gui/stagerunnermainwin.cpp",
+    "blocks": [
+      [
+        "h",
+        "REMOTE"
+      ],
+      [
+        "code",
+        "remote 192.168.10.20 start name Akt1_Regen"
+      ],
+      [
+        "p",
+        "REMOTE host befehl sendet einen Skriptbefehl an eine weitere StageRunner-Instanz. Das Beispiel ist ein Muster mit einer frei zu ersetzenden Zieladresse. Im aktuellen Code wird dafür TCP-Port 11102 verwendet. Die ältere Hilfe nennt UDP; diese Angabe entspricht nicht dem aktuellen REMOTE-Ausführungspfad."
+      ],
+      [
+        "p",
+        "NET_UDP_PORT ist mit 11101 definiert; UDP-Infrastruktur und Broadcast-Hilfen sind vorhanden. Der gezeigte UDP-Empfang verarbeitet eingehende Datagramme jedoch nicht zu Skriptbefehlen. Daraus sollte keine fertige UDP-Fernsteuerung abgeleitet werden."
+      ],
+      [
+        "p",
+        "Der TCP-Server nimmt empfangenen Text als Skriptbefehl entgegen. Der betrachtete Pfad enthält keine Anmeldung oder Verschlüsselung. Deshalb den Zugriff auf das vorgesehene Show-Netz beschränken. Für eine Diagnose Ziel-IP, Erreichbarkeit, TCP-Port, Logmeldung und vorhandenen FX-Namen am Zielrechner prüfen. Eine empfangene Verbindung allein beweist noch keinen erfolgreich ausgeführten Cue."
+      ],
+      [
+        "h",
+        "Tasten im Ausführungsbetrieb"
+      ],
+      [
+        "table",
+        [
+          [
+            "Taste",
+            "Wirkung im entsprechenden Fokus"
+          ],
+          [
+            "Leertaste",
+            "Aktuelle Audio-Suchpositionen merken und alle Audioeffekte ausblenden."
+          ],
+          [
+            "Escape",
+            "Aktuelle Audio-Suchpositionen merken und alle Audioeffekte stoppen."
+          ],
+          [
+            "Backspace",
+            "Sequenzen, Skripte und Timelines stoppen; Licht und Video sofort schwarz; YADI auf HTP setzen."
+          ],
+          [
+            "Pfeil rechts",
+            "Nächsten FX ausführen, sofern nicht im Edit Mode."
+          ],
+          [
+            "Pfeil links",
+            "Vorherigen FX ausführen, sofern nicht im Edit Mode."
+          ],
+          [
+            "Entf / Delete",
+            "Löschen des ausgewählten FX über die entsprechende Aktion und Rückfrage; aktive FX können geschützt sein."
+          ],
+          [
+            "Zugewiesene FX-Taste",
+            "Alle passenden FX der Hauptliste starten. Shift kann Teil der Tastenkombination sein."
+          ],
+          [
+            "Strg / Ctrl",
+            "Verhindert im behandelten Standardzweig das Auslösen normaler FX-Tastenzuweisungen."
+          ]
+        ]
+      ],
+      [
+        "p",
+        "Backspace stoppt nicht in derselben Routine alle Audioeffekte. Escape oder Leertaste behandeln Audio, beenden aber nicht automatisch sämtliche Skripte, die später wieder Audio starten könnten. Für einen vollständigen Abbruch die Ablaufsteuerungen und Ausgaben gemeinsam berücksichtigen."
+      ],
+      [
+        "p",
+        "Diese Tasten sind keine systemweiten Hotkeys. Ihr Verhalten hängt vom aktiven Fenster, Fokus und Bearbeitungszustand ab. Den beabsichtigten Abbruchweg vor der Vorstellung mit genau dem späteren Fensterlayout üben."
+      ]
+    ]
+  },
+  {
+    "title": "Probe, Betrieb und Fehlerhilfe",
+    "source": "gui/setupwidget.cpp; system/log.cpp; gui/stagerunnermainwin.cpp; docs/multichannel-audio.md; tests/",
+    "blocks": [
+      [
+        "h",
+        "Prüfliste vor Beginn"
+      ],
+      [
+        "list",
+        [
+          "Die richtige Projektkopie öffnen; alle Medien müssen lokal erreichbar sein.",
+          "Audio-Geräte und Lautsprecherzuordnung pro Slot testen. Bei Vierkanalbetrieb jeden Lautsprecher separat und bei 5.1-Quellen den verworfenen Center/LFE prüfen.",
+          "DMX-Universen, Adressen, Gerätemodi, Merge-Modus und Rücknahme einer Szene kontrollieren.",
+          "Video auf dem vorgesehenen Bildschirm testen, einschließlich Ende und Schwarzschaltung.",
+          "Den Ablauf einmal vollständig ausführen; Parallelstarts, Haltepunkte, Schleifen und Rücksprünge einschließen.",
+          "Projekt speichern, Sicherung erstellen und die Bedienansicht sowie den gewünschten Edit-Mode-Zustand herstellen."
+        ]
+      ],
+      [
+        "table",
+        [
+          [
+            "Symptom",
+            "Gezielt prüfen"
+          ],
+          [
+            "Kein Ton",
+            "Dateipfad, Initial Volume und laufenden Slotpegel, richtiges Slotgerät, System-Stummschaltung, Logmeldungen."
+          ],
+          [
+            "Vierkanaldatei startet nicht",
+            "Unterstützt das Gerät vier Kanäle Int16 bei der Quellrate? Ist das WAV-/Lautsprecherlayout zulässig? Kein Stereo-Fallback erwarten."
+          ],
+          [
+            "Sprache in 5.1 fehlt",
+            "Center wird im Vierkanalmodus verworfen. Medien passend für Front/Surround vorbereiten."
+          ],
+          [
+            "Knacken oder Aussetzer",
+            "Pufferdauer erhöhen, Systemlast und Geräteprofil prüfen, erneut starten. Sehr kleine Puffer sind nicht auf jeder Hardware stabil."
+          ],
+          [
+            "Pegelanzeige zeitlich versetzt",
+            "Level meter offset im passenden Backend prüfen; Änderung wirkt erst beim nächsten Start."
+          ],
+          [
+            "DMX-Werte sichtbar, Gerät reagiert nicht",
+            "Pluginleitung, Universum, Startadresse, Gerätemodus, Verkabelung und Interface prüfen."
+          ],
+          [
+            "Licht bleibt trotz Ausblenden an",
+            "Andere aktive Szenen, statische Szenen und externes Pult bei HTP prüfen."
+          ],
+          [
+            "Skript meldet unbekanntes Ziel",
+            "Name/ID, Sternchenauswahl, erhaltene IDs nach Export und tatsächlich vorhandenen FX kontrollieren."
+          ],
+          [
+            "Taste startet keinen FX",
+            "Edit Mode, aktives Fenster, Texteingabefokus und gedrücktes Ctrl prüfen."
+          ],
+          [
+            "Nach Rechnerwechsel fehlen Medien",
+            "Konsolidierungsergebnis und relative Pfade kontrollieren; exportierte Kopie vom Zielort öffnen."
+          ]
+        ]
+      ],
+      [
+        "h",
+        "Fehler dokumentieren"
+      ],
+      [
+        "p",
+        "Für eine reproduzierbare Meldung Programmversion, Qt-Version, Betriebssystem, Audiomodus, Gerätenamen, Dateiformat und die genaue Schrittfolge notieren. Die Info-Anzeige liefert Versionsdaten. Logging zeigt Skriptzeilen, Gerätefehler und weitere Diagnoseinformationen. Im Unix-Konfigurationsstand ist /tmp/StageRunner.log als Logpfad vorgesehen."
+      ],
+      [
+        "p",
+        "„Stop main loop for 8 seconds“ im Entwicklungsbereich ist eine Diagnosefunktion, die den Hauptablauf absichtlich blockiert. Sie ist keine normale Stoppfunktion für eine Aufführung."
+      ]
+    ]
+  },
+  {
+    "title": "Technischer Aufbau und Datenmodell",
+    "source": "main/main.cpp; appcontrol/; fx/; system/; mods/; tool/varset.cpp; main/main.pro",
+    "blocks": [
+      [
+        "p",
+        "StageRunner ist eine C++17-Anwendung mit Qt Widgets und qmake-Projektdateien. Der Build unterscheidet Qt 5 und Qt 6 und wählt unter anderem passende Audio- und Videoimplementierungen aus. Die Oberfläche ist größtenteils in .ui-Dateien beschrieben; die dazugehörigen Klassen verbinden Benutzeraktionen mit AppCentral und den Ausführungseinheiten."
+      ],
+      [
+        "table",
+        [
+          [
+            "Verzeichnis / Komponente",
+            "Verantwortung"
+          ],
+          [
+            "main/",
+            "Programmeinstieg, Haupt-Builddatei, Versionsinformationen."
+          ],
+          [
+            "appcontrol/",
+            "AppCentral, Projekt, Benutzereinstellungen, Pluginzuordnung sowie Ausführungs- und Lichtschleifen."
+          ],
+          [
+            "fx/",
+            "FX-Datenobjekte, Listen, Szenen, Sequenzen, Skripte, Timelineobjekte und Executer."
+          ],
+          [
+            "system/",
+            "Audio-, Video- und Lichtsteuerung, Netzwerk, Logging und gemeinsame Nachrichten."
+          ],
+          [
+            "system/audiooutput/",
+            "Backends, Dekodierung, Puffer, Pegelmessung und Qt-spezifische Ausgabegeräte."
+          ],
+          [
+            "gui/ und widgets/",
+            "Hauptfenster, Eigenschaftseditoren, Konfiguration, Statusanzeigen und Timelineeditor."
+          ],
+          [
+            "mods/timeline/",
+            "Grafische Tracks, Elemente, Kurven, Zeitlineal und Cursor."
+          ],
+          [
+            "plugins/",
+            "I/O-Interfaces und gerätespezifische Pluginimplementierungen."
+          ],
+          [
+            "tool/",
+            "VarSet/PrefVar-Datenhaltung, Hilfsfunktionen, FFT-Unterstützung und weitere Werkzeuge."
+          ],
+          [
+            "thirdparty/",
+            "Eingebundene Fremdkomponenten, unter anderem FFTReal, md4c und QSynth-Widgets."
+          ]
+        ]
+      ],
+      [
+        "h",
+        "Daten und Laufzeit"
+      ],
+      [
+        "p",
+        "FX-Objekte tragen gemeinsame Eigenschaften wie ID, Name, Dateipfad, Taste und Zeiten. Spezialisierte Klassen ergänzen etwa Audiomarken, Sequenzlisten, Szenenkanäle oder Timelinetracks. VarSet und PrefVar registrieren diese Werte für die Serialisierung. Project verwaltet die Haupt-FX-Liste und Projektdateien; UserSettings speichert rechnerbezogene Einstellungen."
+      ],
+      [
+        "p",
+        "Die Ausführung nutzt eigene Executer für Abläufe. Der Skriptpfad löst Ziele auf und reicht Aktionen an Audio-, Licht- und Videoeinheiten weiter. Szenen können als temporäre Kopien laufen, weshalb ein FADEOUT innerhalb eines Skripts nicht zwangsläufig jede andere Instanz derselben Szene beendet."
+      ],
+      [
+        "h",
+        "Mehrkanal-Signalweg"
+      ],
+      [
+        "p",
+        "QAudioDecoder liefert dekodierte Puffer im Quellformat. MultiChannelAudioDevice wählt Kanäle und wandelt unterstützte PCM-Typen in vierkanaliges Int16. QAudioOutput unter Qt 5 beziehungsweise QAudioSink unter Qt 6 zieht die Daten über readData(). Geschützte Puffer erlauben überlappende Dekodierung und Ausgabe. Suchsprünge leeren alte Ausgabepuffer; natürliches Ende wartet auf IdleState, damit der gepufferte Schluss nicht abgeschnitten wird."
+      ]
+    ]
+  },
+  {
+    "title": "Build, Tests und Wartung",
+    "source": "StageRunner.pro; main/main.pro; plugins/plugins.pro; configvars.pri; tests/*/*.pro; docs/multichannel-audio.md",
+    "blocks": [
+      [
+        "h",
+        "Buildgrundlage"
+      ],
+      [
+        "p",
+        "Das übergeordnete qmake-Projekt StageRunner.pro enthält main und plugins. Die Hauptanwendung verwendet C++17 sowie Qt Core, Gui, Widgets, SQL, Multimedia und MultimediaWidgets; der Qt-6-Zweig führt Network ausdrücklich auf. Zusätzliche Pluginabhängigkeiten ergeben sich aus den jeweiligen .pro-Dateien. Die vorliegende Konfiguration aktiviert standardmäßig Debug."
+      ],
+      [
+        "p",
+        "Der Build enthält Plattformzweige für Linux/Unix, Windows und macOS. Das ist keine Zusicherung, dass jede aktuelle Plattform ohne weitere Anpassung baut. Qt 4 wird nicht unterstützt. Für den Mehrkanalpfad ist die vorhandene technische Dokumentation auf Qt 5.15 und Qt 6 ausgerichtet."
+      ],
+      [
+        "h",
+        "Beispiel für einen getrennten Build"
+      ],
+      [
+        "code",
+        "mkdir build-stagerunner\ncd build-stagerunner\nqmake /pfad/zum/Repository/StageRunner/StageRunner.pro\nmake -j4"
+      ],
+      [
+        "p",
+        "Dies ist ein Buildmuster für eine passende lokale Unix-Toolchain. Den Platzhalter ersetzen und das qmake des gewünschten Qt-Kits verwenden. Compiler, Qt-Entwicklungsmodule und Pluginbibliotheken müssen vorher installiert sein. Für diese Dokumentation wurde kein neuer vollständiger Anwendungsbuild durchgeführt."
+      ],
+      [
+        "p",
+        "Unter Linux bindet der Hauptbuild SDL2 nur bei gefundenen SDL2- und SDL_mixer-Headern ein. Pluginbibliotheken und Gerätezugriff separat prüfen. Die Installationspfade kommen aus configvars.pri; unter Linux ist /usr als Basis konfiguriert. Eine Installation kann daher andere Rechte benötigen als ein Build im Arbeitsordner."
+      ],
+      [
+        "h",
+        "Vorhandene Testprojekte"
+      ],
+      [
+        "table",
+        [
+          [
+            "Testverzeichnis",
+            "Prüfbereich"
+          ],
+          [
+            "audiolevelmeter",
+            "Pegelberechnung."
+          ],
+          [
+            "audiopanning",
+            "Panoramaverhalten."
+          ],
+          [
+            "audiobuffersettings",
+            "Dauer-/Byteumrechnung und Migration von Puffereinstellungen."
+          ],
+          [
+            "videoaudiolevels",
+            "Pegelbehandlung für Videoaudio."
+          ],
+          [
+            "multichannelaudio",
+            "Kanalwahl, PCM-Formate, Schleifen, Sprünge, Streaming, WAV-Masken und Dekodierung."
+          ]
+        ]
+      ],
+      [
+        "p",
+        "Die Tests besitzen eigene .pro-Dateien und lassen sich getrennt mit dem passenden Qt-qmake bauen. FLAC-Dekodiertests verwenden zusätzlich ffmpeg und können ohne dieses Werkzeug übersprungen werden. Der optionale Hardwaretest outputWithSmallBuffer wird mit STAGERUNNER_TEST_AUDIO_OUTPUT=1 aktiviert und benötigt ein geeignetes Vierkanalgerät mit 48 kHz. Normale Läufe überspringen ihn."
+      ],
+      [
+        "h",
+        "Dokumentation aktualisieren"
+      ],
+      [
+        "p",
+        "Die gemeinsame Inhaltsquelle liegt in docs/manual/manual_content.json. build_manual.py erzeugt daraus die eigenständig nutzbare HTML-Datei und die PDF unter output/pdf. Es benötigt Python 3, ReportLab und die DejaVu-Schriften. Nach Änderungen beide Dateien neu erzeugen, Inhaltslinks kontrollieren und PDF-Seiten rendern. Die Kapitel-Quellennachweise erleichtern den Abgleich bei Programmänderungen."
+      ]
+    ]
+  },
+  {
+    "title": "Grenzen, Begriffe und Quellenstand",
+    "source": "config.h; configvars.pri; README.md; docs/help.txt; docs/multichannel-audio.md; fx/scriptexecuter.cpp; fx/exttimelineitem.cpp; plugins/plugins.pro",
+    "blocks": [
+      [
+        "h",
+        "Bekannte Grenzen dieses Programmstands"
+      ],
+      [
+        "table",
+        [
+          [
+            "Thema",
+            "Einordnung"
+          ],
+          [
+            "Fernsteuerung",
+            "REMOTE nutzt TCP 11102; die ältere UDP-Beschreibung wurde nicht übernommen."
+          ],
+          [
+            "Skript-Lautstärke",
+            "FADEVOL verlangt slot oder stopaudio; alte Kurzbeispiele ohne slot sind irreführend."
+          ],
+          [
+            "Globales Schwarz",
+            "BLACK all umfasst Licht, Video und Timelines, nicht alle Audioeffekte oder alle Ablaufarten."
+          ],
+          [
+            "Timeline",
+            "Direkte FX-Verknüpfung unterstützt im betrachteten Code Szene, Audio und Skript."
+          ],
+          [
+            "MIDI",
+            "Code vorhanden, aber im übergeordneten Pluginbuild deaktiviert."
+          ],
+          [
+            "Vierkanal",
+            "Kein vollständiger 5.1-Downmix, kein Resampling und kein Stereo-Fallback bei ungeeignetem Gerät."
+          ],
+          [
+            "Projekttransport",
+            "Konsolidierung ist auf die implementierten Medienpfade begrenzt und ersetzt keine Prüfung des Zielprojekts."
+          ],
+          [
+            "FIX",
+            "RGBW-Teilmenge mit festem 2-s-Fade im betrachteten Code."
+          ]
+        ]
+      ],
+      [
+        "h",
+        "Begriffe"
+      ],
+      [
+        "table",
+        [
+          [
+            "Begriff",
+            "Bedeutung"
+          ],
+          [
+            "FX",
+            "Ein Showelement, etwa Audio, Szene oder Skript."
+          ],
+          [
+            "Cue",
+            "Auslösepunkt beziehungsweise einzelner Schritt eines Showablaufs."
+          ],
+          [
+            "Slot",
+            "Einer von vier Wiedergabeplätzen für Audio."
+          ],
+          [
+            "Universum",
+            "Logischer DMX-Adressraum mit bis zu 512 Kanälen."
+          ],
+          [
+            "Fixture",
+            "Gerät mit Kanalbelegung und Kurzkennung im Layout."
+          ],
+          [
+            "HTP",
+            "Highest Takes Precedence: kanalweise gewinnt der höhere Wert."
+          ],
+          [
+            "Fade",
+            "Zeitlicher Übergang von Lautstärke, Licht oder einer anderen unterstützten Größe."
+          ],
+          [
+            "Envelope",
+            "Kurve, die einen Parameter über der Zeit steuert."
+          ],
+          [
+            "Backend",
+            "Technische Implementierung eines Wiedergabepfads."
+          ]
+        ]
+      ],
+      [
+        "h",
+        "Quellen und Nachvollziehbarkeit"
+      ],
+      [
+        "p",
+        "Jedes Kapitel nennt die wesentlichen geprüften Dateien relativ zum Verzeichnis StageRunner. Die älteren Hilfetexte wurden als Einstieg verwendet; bei erkannten Abweichungen wurde der konkrete Implementierungspfad beschrieben. Oberflächenbeschriftungen stammen aus den .ui-Dateien und Kontextmenüs."
+      ],
+      [
+        "p",
+        "Das Handbuch deckt die zentralen Programmfunktionen, Konfiguration, Bedienabläufe, Skriptbefehle und technische Struktur ab. Es ist keine vollständige API-Dokumentation jeder internen Klasse und keine herstellerübergreifende Geräteanleitung. Die tatsächliche Medien-/Hardwarekompatibilität bleibt abhängig von Build und Zielsystem."
+      ],
+      [
+        "p",
+        "Der Programmquellcode nennt GNU GPL Version 2 oder später. Fremdkomponenten besitzen eigene Lizenzhinweise im Quellbaum. Für Weitergabe und Änderungen die jeweiligen Original-Lizenzdateien beibehalten."
+      ]
+    ]
+  }
+]
