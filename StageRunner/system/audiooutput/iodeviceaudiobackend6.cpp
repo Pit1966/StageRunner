@@ -109,6 +109,7 @@ bool IODeviceAudioBackend::setSourceFilename(const QString &path, const QString 
 
 void IODeviceAudioBackend::start(int loops)
 {
+	m_stopRequested = false;
 	m_loopCnt = 1;
 	if (loops > 1) {
 		m_loopTarget = loops;
@@ -132,6 +133,7 @@ void IODeviceAudioBackend::start(int loops)
 
 void IODeviceAudioBackend::stop()
 {
+	m_stopRequested = true;
 	// workaround for qt6 bug (at least on linux) where
 	// thread freezes, if switched from suspended to stopped directly
 	if (m_audioSink->state() == 1 /*QtAudio::SuspendedState*/) {
@@ -190,17 +192,19 @@ int IODeviceAudioBackend::volume() const
 
 AudioStatus IODeviceAudioBackend::state() const
 {
-	switch (m_currentOutputState) {
-	case QAudio::ActiveState:
-		return AUDIO_RUNNING;
-	case QAudio::SuspendedState:
-		return AUDIO_PAUSED;
-	case QAudio::IdleState:
-	case QAudio::StoppedState:
-		return AUDIO_STOPPED;
-	}
+	// switch (m_currentOutputState) {
+	// case QAudio::ActiveState:
+	// 	return AUDIO_RUNNING;
+	// case QAudio::SuspendedState:
+	// 	return AUDIO_PAUSED;
+	// case QAudio::IdleState:
+	// case QAudio::StoppedState:
+	// 	return AUDIO_STOPPED;
+	// }
 
-	return AUDIO_STOPPED;
+	// return AUDIO_STOPPED;
+
+	return m_currentAudioStatus == AUDIO_NO_STATE ? AUDIO_STOPPED : m_currentAudioStatus;
 }
 
 void IODeviceAudioBackend::setAudioBufferSize(int bytes)
@@ -232,7 +236,7 @@ bool IODeviceAudioBackend::isFFTEnabled() const
 void IODeviceAudioBackend::onAudioOutputStatusChanged(QAudio::State state)
 {
 	m_currentOutputState = state;
-	qWarning << "IODeviceAudioBackend6::QAudioDevice state changed" << state;
+	qWarning() << "IODeviceAudioBackend6::QAudioDevice state changed" << state;
 
 	AudioStatus audiostatus;
 
@@ -249,13 +253,17 @@ void IODeviceAudioBackend::onAudioOutputStatusChanged(QAudio::State state)
 				  static_cast<long long>(m_audioSink->processedUSecs()),
 				  static_cast<long long>(m_audioIODev->bytesAvailable()),
 				  int(m_audioIODev->isDecodingFinished()), qPrintable(m_mediaPath));
-		audiostatus = AUDIO_IDLE;
+		// Idle can be a transient output condition even with source data ready.
+		audiostatus = (m_stopRequested || m_audioIODev->isPlaybackFinished())
+				? AUDIO_IDLE : AUDIO_RUNNING;
+		if (audiostatus == AUDIO_RUNNING)
+			emit audioIdleEventsChanged(++m_audioIdleEventCount);
 		break;
 	case QAudio::SuspendedState:
 		audiostatus = AUDIO_PAUSED;
 		break;
 	case QAudio::StoppedState:
-		if (!m_audioIODev->isDecodingFinished()) {
+		if (!m_stopRequested && !m_audioIODev->isDecodingFinished()) {
 			DEBUGERROR("Audio is in Stopped State while decoding -> This might be a buffer underrun for an audio channel");
 			audiostatus = AUDIO_ERROR;
 		} else {

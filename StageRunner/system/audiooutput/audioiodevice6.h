@@ -128,6 +128,8 @@ private:
 
 public:
 	inline bool isDecodingFinished() const {return decoding_finished_f;}
+	// An empty intermediate buffer alone does not mean playback has finished.
+	bool isPlaybackFinished() const;
 	bool isDecoding() const;
 	inline int currentLoop() const {return loop_count;}
 	inline const QString &lastErrorText() const {return m_lastErrorText;}

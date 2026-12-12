@@ -194,6 +194,12 @@ qint64 AudioIODevice::bytesAvailable() const
 	return bytes_avail - bytes_read;
 }
 
+bool AudioIODevice::isPlaybackFinished() const
+{
+	return decoding_finished_f && bytes_read >= bytes_avail
+			&& (bytes_avail == 0 || (loop_target >= 0 && loop_count >= loop_target));
+}
+
 bool AudioIODevice::setSourceFilename(const QString &filename)
 {
 	if (isDecoding()) {

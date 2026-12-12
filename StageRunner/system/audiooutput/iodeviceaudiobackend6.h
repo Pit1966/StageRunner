@@ -45,6 +45,7 @@ private:
 	qreal m_meterRight = 0;
 	AudioIODevice *m_audioIODev;
 	QAudioSink *m_audioSink;
+	bool m_stopRequested = false;
 	QAudio::State m_currentOutputState;
 	AUDIO::AudioStatus m_currentAudioStatus;			///< This is AudioIODevice state and output state translated to StageRunner audio state
 
