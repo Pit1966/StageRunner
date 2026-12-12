@@ -159,6 +159,12 @@ qint64 AudioIODevice::readData(char *data, qint64 maxlen)
 
 	// qDebug("  -> readData %lli",maxlen);
 	if (maxlen > avail) {
+		DEVELTEXT("Audio short read: elapsed=%lld ms, requested=%lld bytes, delivered=%lld bytes, "
+				  "received blocks=%d, decoded=%lld bytes, consumed=%lld bytes, decoding finished=%d; file='%s'",
+				  static_cast<long long>(run_time.elapsed()), static_cast<long long>(maxlen),
+				  static_cast<long long>(avail), audio_buffer_count,
+				  static_cast<long long>(bytes_avail), static_cast<long long>(bytes_read),
+				  int(decoding_finished_f), qPrintable(current_filename));
 		maxlen = avail;
 	}
 

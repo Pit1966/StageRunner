@@ -232,7 +232,7 @@ bool IODeviceAudioBackend::isFFTEnabled() const
 void IODeviceAudioBackend::onAudioOutputStatusChanged(QAudio::State state)
 {
 	m_currentOutputState = state;
-	qDebug() << "QAudioDevice state changed" << state;
+	qWarning << "IODeviceAudioBackend6::QAudioDevice state changed" << state;
 
 	AudioStatus audiostatus;
 
@@ -241,6 +241,14 @@ void IODeviceAudioBackend::onAudioOutputStatusChanged(QAudio::State state)
 		audiostatus = AUDIO_RUNNING;
 		break;
 	case QAudio::IdleState:
+		DEVELTEXT("Audio sink IDLE: slot=%d, error=%d, buffer=%lld bytes, free=%lld bytes, "
+				  "processed=%lld us, source available=%lld bytes, decoding finished=%d; file='%s'",
+				  currentAudioSlotNumber() + 1, int(m_audioSink->error()),
+				  static_cast<long long>(m_audioSink->bufferSize()),
+				  static_cast<long long>(m_audioSink->bytesFree()),
+				  static_cast<long long>(m_audioSink->processedUSecs()),
+				  static_cast<long long>(m_audioIODev->bytesAvailable()),
+				  int(m_audioIODev->isDecodingFinished()), qPrintable(m_mediaPath));
 		audiostatus = AUDIO_IDLE;
 		break;
 	case QAudio::SuspendedState:

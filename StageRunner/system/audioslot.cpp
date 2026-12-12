@@ -1040,6 +1040,10 @@ void AudioSlot::_setVolume(int vol)
 				.arg(slotNumber+1).arg(vol);
 	}
 
+	if (m_audioPlayer->volume() != vol)
+		LOGTEXT(QString("set vol slot %1 to %2").arg(slotNumber+1).arg(vol));
+		// qDebug() << "set vol slot" << slotNumber+1 << "to" << vol;
+
 	m_audioPlayer->setVolume(level,MAX_VOLUME);
 	m_currentVolume = vol;
 

@@ -1314,6 +1314,7 @@ void AudioControl::setVolumeFromTimeLine(int slot, int vol)
 	}
 	if (slot >= 0 && slot < m_usedSlots) {
 		audioSlots[slot]->setVolumeFromTimeLine(vol);
+		fprintf(stderr, "set vol from timeline slot %d : %d\n", slot+1, vol);
 		// dmx_audio_ctrl_status[slot] = DMX_SLOT_UNDEF;
 		// dmx_audio_ctrl_last_vol[slot] = vol;
 	}
