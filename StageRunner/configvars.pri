@@ -3,7 +3,7 @@
 #############################################################################
 
 APPNAME    = StageRunner
-APPVERSION = V1.03.03.00
+APPVERSION = V1.03.03.01
 APP_MILESTONE = Zeugin
 APP_PRODUCER = 2026 Stonechip Entertainment
 APP_ORG_STRING = Stonechip
