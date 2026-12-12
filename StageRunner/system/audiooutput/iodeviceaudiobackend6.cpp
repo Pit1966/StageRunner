@@ -236,7 +236,8 @@ bool IODeviceAudioBackend::isFFTEnabled() const
 void IODeviceAudioBackend::onAudioOutputStatusChanged(QAudio::State state)
 {
 	m_currentOutputState = state;
-	qWarning() << "IODeviceAudioBackend6::QAudioDevice state changed" << state;
+	if (debug)
+		qWarning() << "IODeviceAudioBackend6::QAudioDevice state changed" << state << "slot" << m_parentAudioSlot.slotNumber+1;
 
 	AudioStatus audiostatus;
 
@@ -254,8 +255,7 @@ void IODeviceAudioBackend::onAudioOutputStatusChanged(QAudio::State state)
 				  static_cast<long long>(m_audioIODev->bytesAvailable()),
 				  int(m_audioIODev->isDecodingFinished()), qPrintable(m_mediaPath));
 		// Idle can be a transient output condition even with source data ready.
-		audiostatus = (m_stopRequested || m_audioIODev->isPlaybackFinished())
-				? AUDIO_IDLE : AUDIO_RUNNING;
+		audiostatus = (m_stopRequested || m_audioIODev->isPlaybackFinished()) ? AUDIO_IDLE : AUDIO_RUNNING;
 		if (audiostatus == AUDIO_RUNNING)
 			emit audioIdleEventsChanged(++m_audioIdleEventCount);
 		break;

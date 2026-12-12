@@ -66,7 +66,7 @@ private:
 	AudioPlayer *m_audioPlayer;				///< base class interface for audio implementation
 
 	AudioStatus m_runStatus;
-	QPointer<FxAudioItem> m_currentFx;				///< The current/last Fx loaded into this audio slot
+	QPointer<FxAudioItem> m_currentFx;		///< The current/last Fx loaded into this audio slot
 	Executer *m_currentExecuter;			///< A Pointer to an Executor if the sound was started by one
 
 	QTimer m_volumeSetHelpTimer;			///< help timer. Used to define an interval for the log output, when volume is changed manualy
@@ -74,6 +74,7 @@ private:
 	QElapsedTimer m_audioRunTime;
 	QTimeLine m_fadeHelpTimeLine;
 	AudioFadeMode m_fadeModeAudio;
+	bool m_volumeEnvelopeSuppressed;		///< Stop fades own the volume until the next audio start.
 	int m_fadeVolumeInitial;				///< The Volume the fadeout/in starts with
 	int m_fadeVolumeTarget;
 	int m_currentVolume;					///< Volume the audio slot is set to

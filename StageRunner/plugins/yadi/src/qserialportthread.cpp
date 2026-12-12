@@ -78,7 +78,7 @@ QString QSerialPortThread::deviceNode() const
 bool QSerialPortThread::sendCommand(QSerialPortThread::CMD cmd)
 {
 	//	if (m_yadiDev->debug)
-	qDebug("Yadi: %s: send cmd '%s'",YadiDevice::threadNameAsc(),ascCmd(cmd));
+	qDebug("Yadi: %s: send cmd '%s'",YadiDevice::threadNameAsc(),_asc_cmds[cmd]);
 	QElapsedTimer time;
 	time.start();
 
@@ -116,7 +116,7 @@ QByteArray QSerialPortThread::read(qint64 /*size*/)
 	return QByteArray();
 }
 
-qint64 QSerialPortThread::read(char *buf, qint64 size)
+qint64 QSerialPortThread::read(char */*buf*/, qint64 /*size*/)
 {
 	return 0;
 }

@@ -72,6 +72,7 @@ AudioSlot::AudioSlot(AudioControl *parent, int pSlotNumber, AudioOutputType audi
 	, m_currentFx(nullptr)
 	, m_currentExecuter(nullptr)
 	, m_fadeModeAudio(AUDIO_FADE_IDLE)
+	, m_volumeEnvelopeSuppressed(false)
 	, m_fadeVolumeInitial(0)
 	, m_fadeVolumeTarget(0)
 	, m_currentVolume(0)
@@ -203,6 +204,7 @@ bool AudioSlot::startFxAudio(FxAudioItem *fxa, Executer *exec, qint64 startPosMs
 
 	m_currentFx = fxa;
 	m_currentExecuter = exec;
+	m_volumeEnvelopeSuppressed = false;
 	m_runStatus = AUDIO_BUFFERING;
 	m_audioRunTime.start();
 
@@ -413,6 +415,8 @@ bool AudioSlot::fadeoutFxAudio(int targetVolume, int time_ms, bool fadeToMode)
 		return false;
 
 	m_fadeModeAudio = fadeToMode ? AUDIO_FADE_TO : AUDIO_FADE_OUT;
+	if (!fadeToMode)
+		m_volumeEnvelopeSuppressed = true;
 
 	// Set Fadeout time
 	m_fadeVolumeInitial = m_currentVolume;
@@ -481,6 +485,10 @@ void AudioSlot::setVolume(int vol)
  */
 void AudioSlot::setVolumeFromTimeLine(int vol)
 {
+	// An explicit stop fade must not compete with the timeline's volume envelope.
+	if (m_volumeEnvelopeSuppressed)
+		return;
+
 	m_dmxVolLockState = DMX_AUDIO_NOT_LOCKED;
 	if (AppCentral::ref().isLogarithmicVolume()) {
 		_setVolume(vol);
@@ -961,6 +969,7 @@ bool AudioSlot::selectFxClipVideo()
 void AudioSlot::startFxClipVideoControls(FxAudioItem *fx, Executer *exec)
 {
 	m_currentFx = fx;			// this is an FxClipItem !!
+	m_volumeEnvelopeSuppressed = false;
 	m_runStatus = VIDEO_RUNNING;
 	m_currentVolume = fx->initialVolume;
 
@@ -1040,9 +1049,7 @@ void AudioSlot::_setVolume(int vol)
 				.arg(slotNumber+1).arg(vol);
 	}
 
-	if (m_audioPlayer->volume() != vol)
-		LOGTEXT(QString("set vol slot %1 to %2").arg(slotNumber+1).arg(vol));
-		// qDebug() << "set vol slot" << slotNumber+1 << "to" << vol;
+	// qDebug() << "set vol slot" << slotNumber+1 << "to" << vol;
 
 	m_audioPlayer->setVolume(level,MAX_VOLUME);
 	m_currentVolume = vol;

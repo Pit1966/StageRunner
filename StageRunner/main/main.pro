@@ -414,6 +414,8 @@ RESOURCES += \
 
 
 contains(DEFINES,IS_QT6) {
+HEADERS += ../system/audiooutput/decoderwarmup.h
+SOURCES += ../system/audiooutput/decoderwarmup.cpp
 HEADERS += ../system/audiooutput/multichannelaudiobuffer.h ../system/audiooutput/multichannelaudiobackend6.h ../system/audiooutput/multichannelaudiodevice6.h
 SOURCES += ../system/audiooutput/multichannelaudiobackend6.cpp ../system/audiooutput/multichannelaudiodevice6.cpp
 HEADERS += \

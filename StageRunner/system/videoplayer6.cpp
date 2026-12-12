@@ -68,8 +68,10 @@ VideoPlayer::VideoPlayer(VideoControl *parent, PsVideoWidget *videoWid)
 				<< "status" << mediaStatus() << "state" << playbackState()
 				<< "positionMs" << position() << "durationMs" << duration();
 		});
-	qInfo() << "VideoPlayer initialized: Qt" << qVersion()
-		<< "QT_MEDIA_BACKEND" << qgetenv("QT_MEDIA_BACKEND");
+	if (debug > 1) {
+		qInfo() << "VideoPlayer initialized: Qt" << qVersion()
+			<< "QT_MEDIA_BACKEND" << qgetenv("QT_MEDIA_BACKEND");
+	}
 	setVideoOutput(m_videoWid);
 	setAudioOutput(m_audioOut);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
@@ -210,7 +212,9 @@ bool VideoPlayer::playFxClip(FxClipItem *fxc, int slotNum)
 	resetAudioMeters();
 #endif
 	m_slotNumber = slotNum;
-	qDebug() << "playFxClip" << fxc->name() << "viewState" << m_viewState << thread();
+	if (debug > 1) {
+		qDebug() << "playFxClip" << fxc->name() << "viewState" << m_viewState << thread();
+	}
 
 	if (m_ctrlFxItem != fxc) {
 		if (m_ctrlFxItem == nullptr) {
@@ -511,7 +515,9 @@ bool VideoPlayer::_playPicClip(FxClipItem *fxc, FxClipItem *old_fxc)
 		int fadeintime = 4000;		// fxc->fadeInTime();
 		int audiofadeouttime = 2000;
 
-		qDebug() << "video is running";
+		if (debug > 1) {
+			qDebug() << "video is running";
+		}
 		if (m_viewState & VIEW_VIDEO_SHOWN_OR_DELAY) {
 			m_videoWid->setPicClipOverlayImage(fxc->filePath(), 1, 0.0);
 			m_videoWid->setPicClipOverlaysActive(true);
@@ -564,21 +570,25 @@ void VideoPlayer::configureAudioOutput()
 		if (!found)
 			LOGTEXT(tr("Video: audio device '%1' is unavailable; using the system default output.").arg(preferred));
 	}
-	qInfo() << "VideoPlayer audio output: requested" << preferred
-		<< "previous" << m_audioOut->device().description()
-		<< "selected" << output.description() << "id" << output.id()
-		<< "null" << output.isNull() << "volume" << m_audioOut->volume()
-		<< "muted" << m_audioOut->isMuted();
+	if (debug > 1) {
+		qInfo() << "VideoPlayer audio output: requested" << preferred
+			<< "previous" << m_audioOut->device().description()
+			<< "selected" << output.description() << "id" << output.id()
+			<< "null" << output.isNull() << "volume" << m_audioOut->volume()
+			<< "muted" << m_audioOut->isMuted();
+	}
 	m_audioOut->setDevice(output);
 }
 
 bool VideoPlayer::_playVideoClip(FxClipItem *fxc, FxClipItem *old_fxc, int slotNum)
 {
 	Q_UNUSED(old_fxc)
-	qInfo() << "VideoPlayer start requested: slot" << slotNum
-		<< "file" << fxc->filePath() << "previousSource" << source()
-		<< "status" << mediaStatus() << "state" << playbackState()
-		<< "error" << error() << errorString();
+	if (debug > 1) {
+		qInfo() << "VideoPlayer start requested: slot" << slotNum
+			<< "file" << fxc->filePath() << "previousSource" << source()
+			<< "status" << mediaStatus() << "state" << playbackState()
+			<< "error" << error() << errorString();
+	}
 
 	// handle audio track of video first
 	QMediaPlayer::Error astat = error();
@@ -622,9 +632,11 @@ bool VideoPlayer::_playVideoClip(FxClipItem *fxc, FxClipItem *old_fxc, int slotN
 	}
 	setViewState(VIEW_VIDEO_VISIBLE);
 	this->play();
-	qInfo() << "VideoPlayer play() returned: slot" << m_slotNumber
-		<< "source" << source() << "status" << mediaStatus()
-		<< "state" << playbackState() << "error" << error() << errorString();
+	if (debug > 1) {
+		qInfo() << "VideoPlayer play() returned: slot" << m_slotNumber
+			<< "source" << source() << "status" << mediaStatus()
+			<< "state" << playbackState() << "error" << error() << errorString();
+	}
 
 	return true;
 }
@@ -650,11 +662,13 @@ bool VideoPlayer::fadeInCurrentFxClipItem(int ms, int layer)
 
 void VideoPlayer::on_media_status_changed(QMediaPlayer::MediaStatus status)
 {
-	qInfo() << "VideoPlayer media status" << status << "slot" << m_slotNumber
-		<< "source" << source() << "state" << playbackState()
-		<< "positionMs" << position() << "durationMs" << duration()
-		<< "hasAudio" << hasAudio() << "hasVideo" << hasVideo()
-		<< "error" << error() << errorString();
+	if (debug > 1) {
+		qInfo() << "VideoPlayer media status" << status << "slot" << m_slotNumber
+			<< "source" << source() << "state" << playbackState()
+			<< "positionMs" << position() << "durationMs" << duration()
+			<< "hasAudio" << hasAudio() << "hasVideo" << hasVideo()
+			<< "error" << error() << errorString();
+	}
 	switch (status) {
 	case QMediaPlayer::NoMedia:
 	case QMediaPlayer::LoadingMedia:
@@ -680,15 +694,19 @@ void VideoPlayer::on_media_status_changed(QMediaPlayer::MediaStatus status)
 
 void VideoPlayer::on_play_state_changed(PlaybackState state)
 {
-	qInfo() << "VideoPlayer playback state" << state << "previous" << currentState
-		<< "slot" << m_slotNumber << "source" << source()
-		<< "status" << mediaStatus() << "positionMs" << position()
-		<< "durationMs" << duration() << "error" << error() << errorString();
+	if (debug > 1) {
+		qInfo() << "VideoPlayer playback state" << state << "previous" << currentState
+			<< "slot" << m_slotNumber << "source" << source()
+			<< "status" << mediaStatus() << "positionMs" << position()
+			<< "durationMs" << duration() << "error" << error() << errorString();
+	}
 	bool restart = false;
 	AudioStatus stat = AudioStatus::AUDIO_NO_STATE;
 
 	if (state != currentState) {
-		qDebug() << Q_FUNC_INFO << state << thread();
+		if (debug > 1) {
+			qDebug() << Q_FUNC_INFO << state << thread();
+		}
 		if (state == QMediaPlayer::StoppedState) {
 			if (currentState == QMediaPlayer::PlayingState) {
 				if (loopCnt < loopTarget) {
@@ -722,7 +740,9 @@ void VideoPlayer::on_play_state_changed(PlaybackState state)
 		if (stat == VIDEO_IDLE) {
 			onVideoEnd();
 		} else {
-			qDebug() << "1 video stat" << stat;
+			if (debug > 1) {
+				qDebug() << "1 video stat" << stat;
+			}
 			AudioCtrlMsg msg(m_slotNumber, CMD_VIDEO_STATUS_CHANGED, stat);
 			msg.fxAudio = m_currentFxClipItem;
 			emit audioCtrlMsgEmitted(msg);
@@ -779,7 +799,9 @@ void VideoPlayer::on_playback_position_changed(qint64 pos)
 
 void VideoPlayer::onVideoEnd()
 {
-	qDebug() << "onVideoEnd" << VIDEO_IDLE;
+	if (debug > 1) {
+		qDebug() << "onVideoEnd" << VIDEO_IDLE;
+	}
 
 	AudioCtrlMsg msg(m_currentFxClipItem, m_slotNumber, CMD_VIDEO_STATUS_CHANGED);
 	msg.currentAudioStatus = VIDEO_IDLE;
@@ -859,7 +881,9 @@ void VideoPlayer::setOverlayFadeFinished(int layer)
 
 	}
 
-	qDebug() << "layer" << layer << "set overlay finished" << cur_state << m_viewState;
+	if (debug > 1) {
+		qDebug() << "layer" << layer << "set overlay finished" << cur_state << m_viewState;
+	}
 }
 
 void VideoPlayer::onCtrlTimerFinished()

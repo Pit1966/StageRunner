@@ -476,6 +476,16 @@ bool Project::copyAllAudioItemFiles(FxList * srcFxList, const QString &destDir, 
 			// call export function recursively for list in FxPlayListItem
 			ok &= copyAllAudioItemFiles(fxp->fxPlayList, destDir, result);
 		}
+		else if (fx->fxType() == FX_SEQUENCE) {
+			FxSeqItem *fxseq = dynamic_cast<FxSeqItem*>(fx);
+			if (!fxseq) {
+				ok = false;
+				continue;
+			}
+
+			// call export function recursively for list in FxSeqItem
+			ok &= copyAllAudioItemFiles(fxseq->fxList(), destDir, result);
+		}
 	}
 
 	if (!ok)

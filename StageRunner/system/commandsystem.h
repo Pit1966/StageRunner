@@ -103,7 +103,7 @@ enum AudioOutputType {
 	OUT_DEVICE,					// classic audio engine and needed for multiple audio device support
 	OUT_MEDIAPLAYER,
 	OUT_SDL2,
-	OUT_MULTICHANNEL			// Qt 5: front L/R and surround L/R
+	OUT_MULTICHANNEL			// new audio engine based on OUT_DEVICE, but featuring 4 Channels
 };
 
 enum DMXLockingMode {

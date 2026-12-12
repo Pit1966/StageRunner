@@ -159,12 +159,14 @@ qint64 AudioIODevice::readData(char *data, qint64 maxlen)
 
 	// qDebug("  -> readData %lli",maxlen);
 	if (maxlen > avail) {
-		DEVELTEXT("Audio short read: elapsed=%lld ms, requested=%lld bytes, delivered=%lld bytes, "
-				  "received blocks=%d, decoded=%lld bytes, consumed=%lld bytes, decoding finished=%d; file='%s'",
-				  static_cast<long long>(run_time.elapsed()), static_cast<long long>(maxlen),
-				  static_cast<long long>(avail), audio_buffer_count,
-				  static_cast<long long>(bytes_avail), static_cast<long long>(bytes_read),
-				  int(decoding_finished_f), qPrintable(current_filename));
+		if (debug > 1) {
+			DEVELTEXT("Audio short read: elapsed=%lld ms, requested=%lld bytes, delivered=%lld bytes, "
+					  "received blocks=%d, decoded=%lld bytes, consumed=%lld bytes, decoding finished=%d; file='%s'",
+					  static_cast<long long>(run_time.elapsed()), static_cast<long long>(maxlen),
+					  static_cast<long long>(avail), audio_buffer_count,
+					  static_cast<long long>(bytes_avail), static_cast<long long>(bytes_read),
+					  int(decoding_finished_f), qPrintable(current_filename));
+		}
 		maxlen = avail;
 	}
 
@@ -543,8 +545,12 @@ void AudioIODevice::process_decoder_buffer()
 
 void AudioIODevice::on_decoding_finished()
 {
+	// Ignore repeated completion signals, including those received after stop().
+	if (decoding_finished_f)
+		return;
+
 	decoding_finished_f = true;
-	LOGTEXT(tr("Decoding of audio file '%1' finished (<font color=green>%2ms</font>")
+	LOGTEXT(tr("Decoding of audio file '%1' finished (<font color=green>%2ms</font>)")
 			.arg(current_filename).arg(run_time.elapsed()));
 	if (debug)
 		qDebug("Audio decoding finished: %s",current_filename.toLocal8Bit().data());

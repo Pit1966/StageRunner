@@ -59,6 +59,7 @@
 #endif
 
 #ifdef IS_QT6
+#	include "system/audiooutput/decoderwarmup.h"
 #	include <QMediaDevices>
 #	include <QAudioSink>
 #	include "system/videoplayer6.h"
@@ -1314,7 +1315,7 @@ void AudioControl::setVolumeFromTimeLine(int slot, int vol)
 	}
 	if (slot >= 0 && slot < m_usedSlots) {
 		audioSlots[slot]->setVolumeFromTimeLine(vol);
-		fprintf(stderr, "set vol from timeline slot %d : %d\n", slot+1, vol);
+		// fprintf(stderr, "set vol from timeline slot %d : %d\n", slot+1, vol);
 		// dmx_audio_ctrl_status[slot] = DMX_SLOT_UNDEF;
 		// dmx_audio_ctrl_last_vol[slot] = vol;
 	}
@@ -1562,7 +1563,8 @@ void AudioControl::createMediaPlayInstances()
 												   "Multi device output not possible! Default audio from system will be used.").arg(t+1));
 				errmsg = true;
 				myApp.setModuleError(AppCentral::E_AUDIO_MULTI_OUT_FAIL);
-			} else {
+			}
+			else {
 				bool ok;
 #ifdef IS_QT6
 				QAudioDevice dev = AudioIODevice::getAudioDevice(audioDevName, &ok);
@@ -1648,6 +1650,17 @@ void AudioControl::createMediaPlayInstances()
 			}
 		}
 
+#ifdef IS_QT6
+		if (t == 0 && (outputType == OUT_DEVICE || outputType == OUT_MULTICHANNEL)) {
+			bool found = false;
+			QAudioDevice device = AudioIODevice::getAudioDevice(audioDevName, &found);
+			if (!found)
+				device = QMediaDevices::defaultAudioOutput();
+			const auto result = DecoderWarmup::run(device);
+			LOGTEXT(tr("DecoderWarmup %1 (%2 ms): %3")
+					.arg(result.ok ? "IO" : "NIO").arg(result.elapsedMs).arg(result.detail));
+		}
+#endif
 		AudioSlot *slot = new AudioSlot(this, t, outputType, audioDevName);
 		audioSlots.append(slot);
 		AudioErrorType aerror = slot->lastAudioError();
