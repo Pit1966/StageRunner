@@ -118,10 +118,11 @@ void IODeviceAudioBackend::start(int loops)
 	}
 	m_audioIODev->setLoopCount(loops);
 
-	if (m_startDelayedTimerId == 0) {
+	// A sink in IdleState is still attached to the slot's shared AudioIODevice.
+	if (m_audioSink->state() == QAudio::StoppedState)
 		m_audioSink->start(m_audioIODev);
-	} else {
-		m_audioSink->start(m_audioIODev);
+
+	if (m_startDelayedTimerId != 0) {
 		pause(true);
 		LOGTEXT(tr("Start IODeviceBackend audio in delay mode: %1 (%2)")
 				.arg(m_mediaPath, m_audioErrorString));

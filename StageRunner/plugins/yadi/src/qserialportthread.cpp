@@ -216,7 +216,7 @@ void QSerialPortThread::run()
 
 
 	if (m_threadCmd == CMD_STOP_ERROR) {
-		qWarning() << "Yadi: Thread exited with error";
+		qDebug() << "Yadi: Thread exited with error";
 	} else {
 		QString msg = tr("<font color=orange>YADI</font>: Port thread finished");
 		emit statusMsgSent(msg);
@@ -297,33 +297,24 @@ bool QSerialPortThread::_openSerial()
 	if (m_serialPort->isOpen())
 		return true;
 
-	bool ok = true;
-
 	m_serialPort->setPortName(m_portInfo.portName());
-	// ok &= m_serialPort->setBaudRate(115200);
-	ok &= m_serialPort->setBaudRate(230400);
-
-	ok &= m_serialPort->open(QIODevice::ReadWrite);
-
-	m_serialPort->setReadBufferSize(1024);
-
-	if (!ok) {
-		qWarning("Yadi: %s cannot open serial driver for port '%s'"
-				 ,YadiDevice::threadNameAsc()
-				 ,m_portInfo.portName().toLocal8Bit().constData());
+	if (!m_serialPort->setBaudRate(230400) || !m_serialPort->open(QIODevice::ReadWrite)) {
+		qWarning().noquote() << tr("Yadi: Cannot open serial port '%1': %2")
+								.arg(m_portInfo.systemLocation(), m_serialPort->errorString());
 
 		m_threadCmd = CMD_STOP_ALL;
+		return false;
 	}
-	else {
-		if (m_yadiDev->debug) {
-			QString msg = tr("<font color=green>YADI</font>: Connection opened");
-			emit errorMsgSent(msg);
-		}
 
-		m_serialPort->write("v\n");
-		m_serialPort->waitForBytesWritten(100);
+	m_serialPort->setReadBufferSize(1024);
+	if (m_yadiDev->debug) {
+		QString msg = tr("<font color=green>YADI</font>: Connection opened");
+		emit errorMsgSent(msg);
 	}
-	return ok;
+
+	m_serialPort->write("v\n");
+	m_serialPort->waitForBytesWritten(100);
+	return true;
 }
 
 void QSerialPortThread::_closeSerial()
@@ -352,8 +343,10 @@ void QSerialPortThread::_closeOutput()
 	m_isOutputOpen = false;
 
 	// process send data queue a last time (could be interface configuration)
-	_processSendQueue();
-
+	if (m_serialPort->isOpen())
+		_processSendQueue();
+	else
+		_clearSendQueue();
 
 	if (!m_isInputOpen) {
 		// m_threadCmd = CMD_STOP_ALL;
