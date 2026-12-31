@@ -79,7 +79,7 @@ void srMessageHandler(QtMsgType type, const QMessageLogContext &context, const Q
 
 	if (localMsg.contains("Cannot create") || localMsg.contains("Timers"))
 		fprintf(stderr, "Catch: %s\n",localMsg.constData());
-	else if (localMsg.contains("libpng"))
+	else if (localMsg.contains("libpng") || localMsg.contains("Input #"))
 		fprintf(stderr, "Catch: %s\n",localMsg.constData());
 
 	if (msg.contains("Parent"))
@@ -96,11 +96,11 @@ void srMessageHandler(QtMsgType type, const QMessageLogContext &context, const Q
 		break;
 #if QT_VERSION >= 0x050500
 	case QtInfoMsg:
-		fprintf(stderr, "Info: %s (%s:%u, %s)\n", localMsg.constData(), context.file, context.line, context.function);
+		fprintf(stderr, "Info(Qt): %s (%s:%u, %s)\n", localMsg.constData(), context.file, context.line, context.function);
 		break;
 #endif
 	case QtWarningMsg: {
-		fprintf(stderr, "Warning(QT): %s (%s:%u, %s)\n", localMsg.constData(), context.file, context.line, context.function);
+		fprintf(stderr, "Warning(Qt): %s (%s:%u, %s)\n", localMsg.constData(), context.file, context.line, context.function);
 		const QString warning = QString("Warning(Qt): %1  %2").arg(msg, srcContext);
 		// Qt can reject an IEC958 format during PipeWire's device scan and still open the output.
 		if (msg.startsWith(QLatin1String("spaVisitChoice: parse error"))
@@ -113,10 +113,10 @@ void srMessageHandler(QtMsgType type, const QMessageLogContext &context, const Q
 		break;
 	}
 	case QtCriticalMsg:
-		fprintf(stderr, "Critical: %s (%s:%u, %s)\n", localMsg.constData(), context.file, context.line, context.function);
+		fprintf(stderr, "Critical(Qt): %s (%s:%u, %s)\n", localMsg.constData(), context.file, context.line, context.function);
 		break;
 	case QtFatalMsg:
-		fprintf(stderr, "Fatal: %s (%s:%u, %s)\n", localMsg.constData(), context.file, context.line, context.function);
+		fprintf(stderr, "Fatal(Qt): %s (%s:%u, %s)\n", localMsg.constData(), context.file, context.line, context.function);
 		abort();
 	}
 }

@@ -653,7 +653,7 @@ bool AudioControl::startFxAudioInSlot(FxAudioItem *fxa, int slotnum, Executer *e
 
 bool AudioControl::_startFxAudioStage2(FxAudioItem *fxa, Executer *exec, qint64 atMs, int initVol, int fadeInMs)
 {
-	if (debug) {
+	if (debug > 1) {
 		qDebug() << "_startFxAudioStage2" << fxa->name()
 				 << (exec ? QString("executer:%1").arg(exec->getIdString()) : QString("no executer"))
 				 << QString("atMs: %1").arg(atMs)
@@ -1544,7 +1544,7 @@ void AudioControl::createMediaPlayInstances()
 		LOGTEXT(tr("<font color=red>Warning!</font> Switch to default audio type %1").arg(audioOutTypeToString(outputType)));
 	}
 
-	LOGTEXT(tr("Create media player instances of type %1 %2 %3")
+	LOGTEXT(tr("<font color=ok>Create media player instances</font> type <font color=orange>%1</font> %2 %3")
 			.arg(audioOutTypeToString(outputType),
 				 m_initInThread ? "in thread" : "from main",
 				 QThread::currentThread()->objectName()));

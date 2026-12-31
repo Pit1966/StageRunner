@@ -72,12 +72,21 @@
 #include "../plugins/yadi/src/dmxmonitor.h"
 
 #include <QFileDialog>
+#include <QLoggingCategory>
 #include <QErrorMessage>
 #include <QTextEdit>
 #include <QFont>
 #include <QSplitterHandle>
 
 using namespace PS_TL;
+
+static void updateAudioLogging(int level)
+{
+	// Qt checks this category before FFmpeg writes the stream details to stderr.
+	QLoggingCategory::setFilterRules(level >= 1
+		? QStringLiteral("qt.multimedia.ffmpeg.mediadataholder.info=true")
+		: QStringLiteral("qt.multimedia.ffmpeg.mediadataholder.info=false"));
+}
 
 StageRunnerMainWin::StageRunnerMainWin(AppCentral *myapp) :
 	QMainWindow(nullptr)
@@ -127,6 +136,7 @@ StageRunnerMainWin::StageRunnerMainWin(AppCentral *myapp) :
 	fxListWidget->setFadeToButtonVisible(true);
 
 	debugLevelSpin->setValue(debug);
+	updateAudioLogging(debug);
 
 #ifdef IS_MAC
 //	delete actionExperimental_audio_mode;
@@ -1070,9 +1080,9 @@ bool StageRunnerMainWin::eventFilter(QObject *obj, QEvent *event)
 		int key = ev->key();
 		bool isAutoRepeat = ev->isAutoRepeat();
 
-		LOGTEXT(tr("<font color=green>Key pressed</font>: #%1 -> '<b><font color=orange>%2</font></b>'")
-				.arg(key)
-				.arg(QtStaticTools::keyToString(key,activeKeyModifiers)));
+		LOGTEXT(tr("<font color=green>Key pressed</font>: '<b><font color=orange>%1</font></b>' (%2)")
+				.arg(QtStaticTools::keyToString(key,activeKeyModifiers))
+				.arg(key));
 		// qInfo() << "key pressed" << key;
 
 		switch (key) {
@@ -1327,6 +1337,7 @@ void StageRunnerMainWin::on_addFxSceneButton_clicked()
 void StageRunnerMainWin::on_debugLevelSpin_valueChanged(int arg1)
 {
 	debug = arg1;
+	updateAudioLogging(debug);
 }
 
 void StageRunnerMainWin::on_stopMainLoopButton_clicked()

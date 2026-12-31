@@ -316,7 +316,7 @@ void MultiChannelAudioBackend::applyOutputBufferSize()
 	const int effective = MultiChannelAudio::outputBufferSize(requested, m_audioSink->format(), realm);
 	if (effective > 0 && m_audioSink->bufferSize() != effective) {
 		m_audioSink->setBufferSize(effective);
-		if (effective != requested)
+		if (debug >= 1 && effective != requested)
 			LOGTEXT(tr("Multichannel audio: align output buffer from %1 to %2 bytes for %3.")
 					.arg(requested).arg(effective).arg(realm));
 	}

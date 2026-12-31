@@ -206,7 +206,7 @@ void IODeviceAudioBackend::setAudioBufferSize(int bytes)
     const int effective = MultiChannelAudio::outputBufferSize(bytes, m_audioOutput->format(), m_audioDeviceRealm);
     if (effective > 0) {
         m_audioOutput->setBufferSize(effective);
-        if (effective != bytes)
+        if (debug >= 1 && effective != bytes)
             LOGTEXT(tr("IO-Device audio: align output buffer from %1 to %2 bytes.").arg(bytes).arg(effective));
     }
 }

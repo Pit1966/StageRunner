@@ -240,7 +240,8 @@ bool AudioSlot::startFxAudio(FxAudioItem *fxa, Executer *exec, qint64 startPosMs
 
 	// Set Audio Buffer Size
 	m_audioPlayer->setAudioBufferDurationMs(m_audioCtrlUnit->myApp.userSettings->pAudioBufferDurationMs);
-	LOGTEXT(tr("Requested audio buffer duration: %1 ms").arg(int(m_audioCtrlUnit->myApp.userSettings->pAudioBufferDurationMs)));
+	if (debug >= 1)
+		LOGTEXT(tr("Requested audio buffer duration: %1 ms").arg(int(m_audioCtrlUnit->myApp.userSettings->pAudioBufferDurationMs)));
 	m_audioPlayer->setMeterDisplayOffsetMs(m_audioCtrlUnit->myApp.userSettings->pAudioMeterOffsetMs);
 	m_audioPlayer->activateSmallAudioBufferWorkaround(m_audioCtrlUnit->isSmallAudioBufFix());
 	if (m_audioCtrlUnit->isSmallAudioBufFix())
@@ -279,7 +280,8 @@ bool AudioSlot::startFxAudio(FxAudioItem *fxa, Executer *exec, qint64 startPosMs
 	// set panning
 	setPanning(pan);
 
-	DEVELTEXT("FxAudio prepare start time [ms] %.1f", float(m_audioRunTime.nsecsElapsed() / 1e6));
+	if (debug >= 1)
+		DEVELTEXT("FxAudio prepare start time [ms] %.1f", float(m_audioRunTime.nsecsElapsed() / 1e6));
 
 	// Start playing
 	m_audioPlayer->setStartDelay(fxa->preDelay());
@@ -304,12 +306,13 @@ bool AudioSlot::startFxAudio(FxAudioItem *fxa, Executer *exec, qint64 startPosMs
 				.arg(delayMsg));
 	} else {
 		exec = nullptr;
-		LOGTEXT(tr("<font color=green>Start</font> <b>%1</b> <font color=green>in audio slot %2</font> at time %3 with volume %4%5")
+		LOGTEXT(tr("<font color=green>Start</font> <b>%1</b> <font color=green>in audio slot %2</font> at time %3 with volume %4%5 buffersize %6")
 				.arg(fxa->name())
 				.arg(slotNumber+1)
 				.arg(QtStaticTools::msToTimeString(target_pos_ms))
 				.arg(targetVolume)
-				.arg(delayMsg));
+				.arg(delayMsg)
+				.arg(m_audioPlayer->audioBufferSize()));
 	}
 
 	/// @todo remove this wait loop. Do it with timer or callback ...
@@ -638,8 +641,10 @@ void AudioSlot::onPlayerStatusChanged(AudioStatus status)
 				m_currentFx->startInProgress = false;
 				m_currentFx->startSlot = -1;
 			}
-			DEVELTEXT("Audio running after [ms] %.1f", float(m_audioRunTime.nsecsElapsed()/1000)/1000);
-			LOGTEXT(tr("Slot %1: Audio buffer size used: %2").arg(slotNumber+1).arg(m_audioPlayer->audioBufferSize()));
+			if (debug >= 1) {
+				DEVELTEXT("Audio running after [ms] %.1f", float(m_audioRunTime.nsecsElapsed()/1000)/1000);
+				LOGTEXT(tr("Slot %1: Audio buffer size used: %2").arg(slotNumber+1).arg(m_audioPlayer->audioBufferSize()));
+			}
 			//fall through
 		default:
 			m_runStatus = status;

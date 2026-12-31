@@ -37,7 +37,7 @@ ScApplication::ScApplication(int &argc, char **argv)
 {
 #ifdef __unix__
 	int ret = UnixSignalCatcher::installUnixSignalHandlers();
-	qDebug("Install signal handler: %d",ret);
+	qDebug("Installed signal handler with result: %d",ret);
 
 	mySignalCatcher = new UnixSignalCatcher;
 #endif

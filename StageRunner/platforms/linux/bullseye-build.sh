@@ -57,7 +57,7 @@ build_ffmpeg() (
     mkdir -p /build/ffmpeg
     cd /build/ffmpeg
     "$sources/ffmpeg-$ffmpeg_version/configure" --prefix="$ffmpeg" \
-        --enable-shared --disable-static --disable-doc --disable-debug --disable-ffplay --disable-autodetect
+        --enable-shared --disable-static --disable-doc --disable-debug --disable-ffplay --disable-autodetect --enable-nonfree
     make -j"$jobs"
     make install
     printf '%s\n' "$ffmpeg/lib" > /etc/ld.so.conf.d/stagerunner-ffmpeg.conf

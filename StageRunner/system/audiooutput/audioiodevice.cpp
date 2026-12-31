@@ -505,7 +505,8 @@ void AudioIODevice::start(int loops)
 	// process_decoder_buffer
 	decoding_finished_f = false;
 	audio_decoder->start();
-	LOGTEXT(tr("Decoding of audio file '%1' started").arg(current_filename));
+	if (debug >= 1)
+		LOGTEXT(tr("Decoding of audio file '%1' started").arg(current_filename));
 }
 
 void AudioIODevice::stop()

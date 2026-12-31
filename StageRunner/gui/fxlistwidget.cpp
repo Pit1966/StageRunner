@@ -1331,6 +1331,9 @@ void FxListWidget::column_name_double_clicked(FxItem *fx)
 	if (!fx)
 		return;
 
+	LOGTEXT(tr("<font color=green>Double clicked:</font>: '<b><font color=orange>%1</font></b>'")
+			.arg(fx->name()));
+
 	switch (fx->fxType()) {
 	case FX_SCENE:
 		selectFx(fx);
